@@ -1,0 +1,16 @@
+# Local development: runs only Postgres, reachable on localhost:5432.
+#   docker compose -f compose.dev.yml up -d
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: fractal_multiverse
+      POSTGRES_USER: fractal
+      POSTGRES_PASSWORD: fractal-dev
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata-dev:/var/lib/postgresql/data
+
+volumes:
+  pgdata-dev:
