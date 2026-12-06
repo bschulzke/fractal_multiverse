@@ -1,0 +1,104 @@
+namespace FractalMultiverse.Api.Domain;
+
+public enum AuthProvider { Google, GitHub }
+public enum TimeMode { Fixed, Adaptive }
+public enum GenerationMode { Full, Lazy }
+public enum ModelFamily { Haiku, Sonnet, Opus }
+public enum NodeOrigin { Generated, Edited, Custom }
+public enum NodeStatus { Pending, Generating, Ready, Stale, Error }
+public enum JobStatus { Queued, Running, Done, Failed, Cancelled }
+
+/// <summary>Size limits from the spec's "Limits and abuse protection" section.</summary>
+public static class Limits
+{
+    public const int Title = 120;
+    public const int Summary = 1200;
+    public const int Divergence = 200;
+    public const int TimeLabel = 60;
+    public const int NodesPerUser = 5000;
+}
+
+public class User
+{
+    public Guid Id { get; set; }
+    public AuthProvider Provider { get; set; }
+    public string ProviderUserId { get; set; } = "";
+    public string Email { get; set; } = "";
+    public DateTimeOffset CreatedAt { get; set; }
+    /// <summary>Set once the user registers a working API key.</summary>
+    public DateTimeOffset? ActivatedAt { get; set; }
+    /// <summary>Kept in step with node inserts and deletes, so the cap check needs no count query.</summary>
+    public int NodeCount { get; set; }
+
+    public ApiKey? ApiKey { get; set; }
+    public List<Tree> Trees { get; set; } = [];
+}
+
+public class ApiKey
+{
+    public Guid UserId { get; set; }
+    public User User { get; set; } = null!;
+    /// <summary>HMAC-SHA256 of the key with a server-side secret; unique across accounts.</summary>
+    public byte[] KeyHash { get; set; } = [];
+    /// <summary>The key, encrypted with ASP.NET Data Protection.</summary>
+    public string EncryptedKey { get; set; } = "";
+    /// <summary>Last 4 characters, for display only.</summary>
+    public string KeyHint { get; set; } = "";
+    public DateTimeOffset ValidatedAt { get; set; }
+}
+
+public class Tree
+{
+    public Guid Id { get; set; }
+    public Guid UserId { get; set; }
+    public string Title { get; set; } = "";
+    public int Breadth { get; set; }
+    public int Depth { get; set; }
+    public TimeMode TimeMode { get; set; }
+    /// <summary>Fixed step between generations, in years.</summary>
+    public double TimeStep { get; set; }
+    /// <summary>Adaptive mode bounds, in years.</summary>
+    public double MinJump { get; set; }
+    public double MaxJump { get; set; }
+    /// <summary>0 = plausible, 100 = speculative.</summary>
+    public int Tone { get; set; }
+    public GenerationMode GenerationMode { get; set; }
+    public ModelFamily Model { get; set; } = ModelFamily.Sonnet;
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+
+    public List<Node> Nodes { get; set; } = [];
+}
+
+public class Node
+{
+    public Guid Id { get; set; }
+    public Guid TreeId { get; set; }
+    /// <summary>Null for the seed.</summary>
+    public Guid? ParentId { get; set; }
+    public string Title { get; set; } = "";
+    public string Summary { get; set; } = "";
+    public string TimeLabel { get; set; } = "";
+    /// <summary>Years since the seed.</summary>
+    public double TimeOffset { get; set; }
+    public string Divergence { get; set; } = "";
+    public NodeOrigin Origin { get; set; }
+    public NodeStatus Status { get; set; }
+    public bool Pinned { get; set; }
+    /// <summary>Raised on every edit; job results tagged with an older version are discarded.</summary>
+    public int Version { get; set; } = 1;
+    public int SortOrder { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
+public class GenerationJob
+{
+    public Guid Id { get; set; }
+    public Guid TreeId { get; set; }
+    public Guid ParentNodeId { get; set; }
+    public int ParentVersion { get; set; }
+    public JobStatus Status { get; set; }
+    public int Attempts { get; set; }
+    public string? Error { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+}
