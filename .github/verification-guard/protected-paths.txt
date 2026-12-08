@@ -1,0 +1,23 @@
+# Protected verification infrastructure (see docs/verification.md, section 3).
+# A pull request that adds, changes, deletes or renames any matching file is
+# flagged by the verification guard and needs the owner's approval.
+#
+# Syntax: one glob per line. `*` matches within one folder, `**` across
+# folders, and a trailing `/` covers everything under that folder.
+
+.github/
+CLAUDE.md
+docs/verification.md
+
+tests/acceptance/
+tests/security/
+tests/fixtures/
+tools/evidence/
+
+**/Directory.Build.props
+**/.editorconfig
+**/tsconfig*.json
+**/eslint.config.*
+**/stryker-config.json
+**/stryker.config.*
+**/.gitleaks.toml

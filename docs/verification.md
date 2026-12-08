@@ -1,0 +1,157 @@
+# Verification
+
+How every change to Fractal Multiverse is proven to work. The owner reviews **proof, not code**: plain-language acceptance criteria, CI results and an evidence page, all readable on a phone. Code review by a person is optional; the checks below are not.
+
+The core risk this design addresses: an AI agent writes the code, and could also write (or weaken) the tests and the report. So:
+
+1. The owner approves the checks before implementation starts, and later changes to them are flagged.
+2. CI produces the evidence. An agent's own summary counts as a claim, never as proof.
+3. Mutation testing proves the tests can catch real bugs.
+
+## 1. The review loop
+
+Each feature is one pull request, built in two phases by two separate agent sessions.
+
+**Phase 1: acceptance (test-writer session).**
+- Writes the feature's acceptance criteria as plain sentences in the PR description, e.g. “A user at their node limit gets a clear error, and no node is written.”
+- Writes one test per sentence under `tests/acceptance/` or `tests/security/`. Acceptance tests are **black-box**: they drive the running app over HTTP or through the browser and assert on responses and database state, never on internal classes. That way they don't depend on code the implementer will write.
+- Pushes. CI runs the new tests and they fail (there is no implementation yet). The failure reasons are the first evidence: they must fail on the missing behavior, not on a setup error.
+- The owner reads the sentences and the failure reasons, then adds the `verification-approved` label. The verification guard (section 3) records the commit it approved.
+
+**Phase 2: implementation (implementer session).**
+- Pushes commits to the same PR. It must not touch any protected path (section 3). If it does, the guard revokes the approval and flags the PR again.
+- CI must end fully green, and it publishes the evidence page (section 4).
+- A fresh-context review session compares the diff against the acceptance sentences and posts its findings to the PR. It doesn't approve anything itself.
+
+**The owner merges** after reading the evidence page and the review findings.
+
+Bug fixes follow the same loop: the reproducing test is Phase 1, and it must fail on the old code.
+
+## 2. CI checks
+
+All checks run on every pull request and on pushes to `master`. Every check listed below blocks merging once it exists (configured as required status checks).
+
+| Check | Tool | Status |
+| --- | --- | --- |
+| Protected-path guard | `.github/workflows/verification-guard.yml` | Active |
+| Secret detection | gitleaks, plus GitHub secret scanning with push protection | Active |
+| SAST | CodeQL (JavaScript/TypeScript, C#, GitHub Actions) | Active; C# starts once C# code exists |
+| Dependency vulnerabilities (PR diff) | `actions/dependency-review-action`, fails at moderate severity | Active |
+| Dependency vulnerabilities (whole tree) | `npm audit`, `dotnet list package --vulnerable --include-transitive` | npm active; .NET added with the backend scaffold |
+| License and dependency policy | `actions/dependency-review-action` license allowlist | Active |
+| CI configuration security | actionlint and zizmor on every workflow | Active |
+| Infrastructure configuration security | hadolint (Dockerfiles), checkov (compose and any IaC) | Added with the first Dockerfile |
+| Type checking, compiler warnings | Frontend: `vue-tsc --noEmit` in strict mode, ESLint with `--max-warnings 0`. Backend: `dotnet build -warnaserror` with nullable reference types and `AnalysisLevel` `latest-recommended`, set in `Directory.Build.props` | Added with each scaffold |
+| Unit, property, concurrency and failure-mode tests | xUnit + FsCheck (backend), Vitest + fast-check (frontend), real Postgres in CI | Added with each scaffold |
+| Acceptance and security tests | Black-box HTTP and Playwright tests against the running app | Added with the first feature |
+| Mutation testing | Stryker.NET and StrykerJS on the risk modules (section 8) | Added with the first risk module |
+
+Every third-party GitHub Action is pinned to a full commit SHA, and Dependabot keeps the pins current.
+
+## 3. Protected verification infrastructure
+
+These paths decide whether a change is trusted, so changes to them are always flagged:
+
+- `.github/` (workflows, the guard itself, Dependabot, PR template)
+- `CLAUDE.md` and `docs/verification.md`
+- `tests/acceptance/`, `tests/security/`, `tests/fixtures/` (including recorded Claude responses)
+- `tools/evidence/` (evidence page builder and the publishing gate)
+- Tool configuration anywhere: `Directory.Build.props`, `.editorconfig`, `tsconfig*.json`, `eslint.config.*`, Stryker config, `.gitleaks.toml`
+
+The full list lives in `.github/verification-guard/protected-paths.txt`.
+
+**What the guard does.** It runs on every PR event using the copy of the workflow on `master`, so a PR can't edit the guard to silence it. When a PR touches a protected path, the guard:
+
+- adds the `verification-infra` label,
+- posts one sticky comment listing the protected files,
+- fails the `Verification guard` check until the owner adds `verification-approved`,
+- records which commit was approved. If a later commit touches a protected path again, or the branch is force-pushed so the approved commit is no longer in its history, it removes the label and fails again.
+
+**Known limit.** Agents currently act through the owner's GitHub account, so GitHub can't tell an agent's label from the owner's. The guard makes protected changes impossible to miss, not impossible to make. Agents are instructed never to add `verification-approved` (see `CLAUDE.md`). The real fix is to run agents under a separate bot account. After that, a CODEOWNERS rule plus required review makes this enforceable.
+
+## 4. Evidence page and sensitive data
+
+CI builds one evidence page per PR, readable on a phone, containing:
+
+- every acceptance sentence with its test's pass/fail result,
+- screenshots and short Playwright videos of each user flow,
+- API request/response transcripts,
+- database rows before and after each acceptance step,
+- mutation scores for the risk modules, and links to every CI check.
+
+This repo is public, so **everything published must be safe to publish**. These protections apply, in order:
+
+1. **Synthetic data only.** Evidence runs use seeded fixture accounts (`@example.test` emails), fixture API keys in a recognizable fake format (`sk-ant-FIXTURE-…`) and recorded Claude responses. The evidence job has no access to real secrets. The live smoke test (section 9) runs in a separate GitHub environment and produces no screenshots or transcripts.
+2. **Masking.** UI elements that can show sensitive values (API keys, emails, session details) carry `data-sensitive`, and Playwright masks them in every screenshot and video. A test fails if any key, password or email field lacks the attribute.
+3. **Transcript redaction.** Transcripts keep only allowlisted headers (no `Authorization`, `x-api-key` or `Cookie`), and bodies pass through a redactor.
+4. **Publishing gate.** Before anything is uploaded, the gate scans all evidence: OCR text from every screenshot and sampled video frames, plus all transcripts. It uses gitleaks plus custom rules: any `sk-ant-` string that isn't a fixture key, JWTs, emails outside `example.test`, and database connection strings. Any hit fails CI and nothing is published.
+5. **The gate is tested.** A canary test plants a realistic fake key in a screenshot and a transcript, and the gate must block both.
+
+## 5. Authorization (OWASP ASVS 5.0.0)
+
+Target: ASVS 5.0.0 **Level 2** for chapter V8 (Authorization), plus the related business-logic, concurrency and error-handling requirements below. Requirement IDs use ASVS's own format.
+
+**Rules (v5.0.0-8.1.1).** Every tree, node, API key and account belongs to exactly one user. Only that user may read, change or delete it. Anonymous visitors can only sign in. There are no admin endpoints; if any are added, this section must be updated first.
+
+| ASVS 5.0.0 | Level | Requirement (paraphrased) | Test |
+| --- | --- | --- | --- |
+| v5.0.0-8.1.1 | 1 | Access rules are documented per function and per data item | A route-inventory test reads every endpoint from the app and fails if any endpoint has no entry in the authorization matrix. |
+| v5.0.0-8.2.1 | 1 | Function-level access needs explicit permission | Every non-public endpoint, called anonymously, returns 401. |
+| v5.0.0-8.2.2 | 1 | Data-level access needs explicit permission (IDOR/BOLA) | Cross-account matrix: user B calls every endpoint with user A's IDs and gets 404. User A's rows are byte-for-byte unchanged afterwards. |
+| v5.0.0-8.2.3 | 2 | Field-level access needs explicit permission (BOPLA) | Requests that try to set server-owned fields (owner, node counts, timestamps, key data) are rejected or ignored. Response schemas never include key hashes or ciphertext. |
+| v5.0.0-8.3.1 | 1 | Rules are enforced server-side | All of the above hit the API directly, bypassing the UI. |
+| v5.0.0-8.4.1 | 2 | Operations never affect other tenants | Property test: random sequences of operations by several users. After every step, no response contains another user's data, and every row's owner is unchanged. |
+| v5.0.0-2.3.2 | 2 | Business-logic limits are enforced as documented | Node-limit property and boundary tests (section 6). |
+| v5.0.0-2.3.3 | 2 | Operations fully succeed or fully roll back | Failure-injection tests (sections 6 and 7). |
+| v5.0.0-2.3.4 | 2 | Locking prevents limited resources from being over-allocated | Concurrent node-creation tests (section 7). |
+| v5.0.0-2.4.1 | 2 | Anti-automation against garbage data and quota exhaustion | Signup and generation rate-limit tests, including the per-IP signup limit. |
+| v5.0.0-15.4.2 | 3 | Check-then-act is atomic (no TOCTOU) | Forced-interleaving tests (section 7). Included despite being Level 3, because node limits depend on it. |
+| v5.0.0-16.5.1 | 2 | Unexpected errors return a generic message | Every failure-mode test asserts that no stack trace, query, key or token appears in the response. |
+| v5.0.0-16.5.2 | 2 | External failures degrade gracefully | Claude and database failure tests (section 7). |
+| v5.0.0-16.5.3 | 2 | Failures don't fail open | Every failure-mode test asserts nothing was written. |
+| v5.0.0-13.3.1 | 2 | Backend secrets live in a secrets manager, not in code | Secret detection in CI. The encryption key for stored API keys comes from configuration, never the repo. |
+
+The cross-account matrix (endpoint × action × caller) is generated from the route inventory, so a new endpoint fails CI until it has a rule. Other users' objects return 404 rather than 403, so the API doesn't reveal that an ID exists.
+
+## 6. Invariants: property-based and boundary tests
+
+Property tests generate random operation sequences (create, edit, regenerate, add custom branch, delete, across several users) and check these invariants after every step. Boundary tests cover limit−1, limit and limit+1 explicitly.
+
+1. **Node limit.** A user's node count never exceeds their limit, including through regeneration and custom branches.
+2. **Tree consistency.** Every tree has one root. Every node's parent exists, is in the same tree and has the same owner. Depth equals parent depth + 1. Depth and breadth stay within the tree's settings. There are no orphans or cycles.
+3. **Regeneration.** After regenerating from node N, every descendant of N belongs to the new generation, and nothing outside N's subtree changed. If regeneration fails, N's previous subtree is exactly as it was.
+4. **No partial commits.** A failed operation leaves the database identical to before it started (compared row-for-row).
+5. **Idempotency.** Repeating a create or regenerate with the same idempotency key returns the original result and creates no new rows.
+6. **Tenant isolation.** No user ever receives data belonging to another user (v5.0.0-8.4.1 above).
+
+## 7. Concurrency and failure modes
+
+Concurrency tests run against real Postgres, never an in-memory substitute. Each fires N requests released by a shared barrier, then asserts on the final database state. Each runs many iterations, because races are probabilistic. Where possible, a test hook also pauses between a check and its write, to force the dangerous interleaving deterministically.
+
+- **Concurrent creation at the limit.** With room for one more node, N simultaneous creates produce exactly one success; the others get a clear limit error.
+- **Concurrent edits.** Two edits to the same node from stale copies: one succeeds and the other gets 409 Conflict. Neither edit is silently lost.
+- **Rollback.** A failure injected mid-operation leaves the database unchanged (invariant 4).
+- **Duplicate signup and API-key operations.** Simultaneous signups with the same identity, or the same API key, produce one account. Repeated key submissions produce one stored key, and errors don't reveal which account holds a key.
+
+Failure-mode tests inject each fault and assert three things: the user sees a clear, generic message (v5.0.0-16.5.1), nothing invalid was written (16.5.3), and the app keeps serving other requests (16.5.2).
+
+| Fault | How it's injected | Expected behavior |
+| --- | --- | --- |
+| Claude API timeout | Stub server delays past the client timeout | Operation fails cleanly; tree unchanged; user can retry |
+| Database connection interruption | Toxiproxy cuts the connection mid-transaction | Transaction rolls back; request fails cleanly; next request succeeds |
+| Partial regeneration failure | Stub fails on the k-th generation call | Previous subtree intact (invariant 3) |
+| Expired or revoked API key | Stub returns 401 | User is told their key was rejected; nothing written |
+| Malformed API response | Stub returns truncated JSON, wrong schema, or `stop_reason: max_tokens` | Rejected by validation; nothing written; no raw response shown to the user |
+| Interrupted background operation | Worker process killed mid-job, then restarted | Job is detected as abandoned and rolled back or resumed; the tree is never left half-written; the job's status is visible to the user |
+
+## 8. Mutation testing
+
+Stryker.NET and StrykerJS run on the risk modules: authorization checks, node-limit enforcement, regeneration, API-key storage and rate limiting. Each reports the share of planted bugs the tests caught. Initial threshold: 80% on risk modules, below which CI fails. Surviving mutants are listed on the evidence page.
+
+## 9. Testing the Claude API
+
+Three layers, from most to least frequent:
+
+1. **Recorded-response tests** (every CI run). The app talks to a stub that replays recorded Claude responses from `tests/fixtures/claude/`. These test application behavior repeatably and for free. Recordings include edge cases: refusals, `max_tokens` cut-offs, 429 with `retry-after`, and 529 overloaded. Fixtures are protected paths, and are re-recorded only through a dedicated, flagged workflow.
+2. **Contract tests** (every CI run). They check that every request the app builds (model, `max_tokens`, system prompt, messages, output schema) matches the expected Messages API shape, and that the response parser handles every recorded shape. They also check that requests carry the user's own key and nothing else.
+3. **Live smoke test** (weekly and on manual run; never on PRs). A few calls to the real API using Haiku with a small `max_tokens`, from a dedicated Anthropic Console workspace with a low monthly spend limit. The API key lives only in the `live-smoke` GitHub environment. The test asserts only that the request is accepted and the response parses, never what the model said. It produces no screenshots or transcripts.

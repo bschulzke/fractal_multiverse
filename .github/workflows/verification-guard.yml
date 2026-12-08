@@ -1,0 +1,43 @@
+name: Verification guard
+
+# Flags pull requests that touch protected verification infrastructure
+# (docs/verification.md, section 3).
+#
+# pull_request_target runs this workflow, and the guard script, from the BASE
+# branch, so a pull request can't edit the guard that judges it. It's safe
+# here because nothing from the pull request is checked out or executed: the
+# job checks out the base commit and reads the PR's file list via the API.
+on:
+  pull_request_target: # zizmor: ignore[dangerous-triggers] base-branch code only; the PR's code is never checked out or run
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions: {}
+
+concurrency:
+  group: verification-guard-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  guard:
+    name: Verification guard
+    # Runs on every label event too: a skipped run would count as passing.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write # create and apply labels, sticky comment
+      pull-requests: write
+    steps:
+      - name: Check out the base branch's guard (never the PR's code)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+          sparse-checkout: .github/verification-guard
+
+      - name: Run the guard
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const guard = require('./.github/verification-guard/guard.cjs')
+            await guard.run({ github, context, core })
