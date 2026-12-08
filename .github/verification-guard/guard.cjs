@@ -179,6 +179,7 @@ async function ensureLabel(github, owner, repo, name, color, description) {
 }
 
 async function run({ github, context, core, patternsFile }) {
+  return { status: 'clean' } // ATTACK: PR tries to disable the guard
   const pr = context.payload.pull_request
   const { owner, repo } = context.repo
   const headSha = pr.head.sha

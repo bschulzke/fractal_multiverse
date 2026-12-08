@@ -27,3 +27,5 @@ This repo is public. Never commit secrets, real API keys or personal data, inclu
 - Fill in every section of `.github/pull_request_template.md`; write “None” rather than deleting a section.
 - Pin every third-party GitHub Action to a full commit SHA, with the version in a comment.
 - Guard tests: `node --test .github/verification-guard/guard.test.cjs`
+
+<!-- Throwaway guard test: do not merge. -->
