@@ -39,30 +39,46 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Tool pins below carry `# renovate:` comments so Renovate keeps them current.
       - name: actionlint
-        run: pipx run --spec actionlint-py==1.7.12.25 actionlint -color
+        env:
+          # renovate: datasource=pypi depName=actionlint-py
+          ACTIONLINT_VERSION: 1.7.12.25
+        run: pipx run --spec "actionlint-py==$ACTIONLINT_VERSION" actionlint -color
       - name: zizmor
         if: ${{ !cancelled() }}
-        run: pipx run zizmor==1.33.1 --persona=regular .github/workflows
+        env:
+          # renovate: datasource=pypi depName=zizmor
+          ZIZMOR_VERSION: 1.33.1
+        run: pipx run "zizmor==$ZIZMOR_VERSION" --persona=regular .github/workflows
       # Infrastructure configuration (docs/verification.md, section 2). Each runs
       # even if an earlier check failed, so one failure can't hide another.
       - name: hadolint (Dockerfile)
         if: ${{ !cancelled() }}
-        run: docker run --rm -i hadolint/hadolint:v2.16.1@sha256:e34c5043282e5d76212d5aff8e0cf002fb9348d6ccf19bd487b4a4675a16ff6d < Dockerfile
+        env:
+          # renovate: datasource=docker depName=hadolint/hadolint
+          HADOLINT_IMAGE: hadolint/hadolint:v2.16.1@sha256:e34c5043282e5d76212d5aff8e0cf002fb9348d6ccf19bd487b4a4675a16ff6d
+        run: docker run --rm -i "$HADOLINT_IMAGE" < Dockerfile
       - name: KICS (compose files)
         if: ${{ !cancelled() }}
+        env:
+          # renovate: datasource=docker depName=checkmarx/kics
+          KICS_IMAGE: checkmarx/kics:v2.2.3@sha256:3a4b37f6dc3e76b0169130e670f439f6d58e3a297734ff9ce1ceac5430634120
         # Fails on any LOW or higher result. INFO results are listed but don't fail.
         run: >-
           docker run --rm -v "$PWD:/src:ro"
-          checkmarx/kics:v2.2.3@sha256:3a4b37f6dc3e76b0169130e670f439f6d58e3a297734ff9ce1ceac5430634120
+          "$KICS_IMAGE"
           scan --ci --no-progress --disable-secrets
           --type DockerCompose --fail-on critical,high,medium,low
           -p /src/docker-compose.yml,/src/compose.dev.yml
       - name: checkov (Dockerfile, compose files)
         if: ${{ !cancelled() }}
+        env:
+          # renovate: datasource=pypi depName=checkov
+          CHECKOV_VERSION: 3.4.14
         # Dockerfile rules, plus secret detection in all three files. checkov has
         # no Docker Compose rules of its own; KICS covers those.
-        run: pipx run checkov==3.4.14 --skip-download --compact --file Dockerfile --file docker-compose.yml --file compose.dev.yml
+        run: pipx run "checkov==$CHECKOV_VERSION" --skip-download --compact --file Dockerfile --file docker-compose.yml --file compose.dev.yml
 
   secrets:
     name: Secret detection

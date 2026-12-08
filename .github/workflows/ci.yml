@@ -56,7 +56,8 @@ jobs:
           cat "$report"
           # The command exits 0 even when it finds something, so check the report:
           # fail on any vulnerability, or on any problem (such as a project that didn't restore).
-          if jq -e '((.problems // []) | length) == 0 and ([.. | objects | select(has("vulnerabilities"))] | length) == 0' "$report" > /dev/null; then
+          # Both are searched at any depth, so nothing nested under a project is missed.
+          if jq -e '([.. | objects | select(has("problems")) | .problems[]] | length) == 0 and ([.. | objects | select(has("vulnerabilities"))] | length) == 0' "$report" > /dev/null; then
             echo "No vulnerable packages."
           else
             echo "::error::Vulnerable packages or listing problems found (see the report above)."
@@ -104,4 +105,24 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: docker build .
+      # Builds the image and runs the whole production stack as docker-compose.yml
+      # defines it (hardening included), then checks the app through Caddy. A
+      # build alone can't show that the app starts.
+      - name: Start the stack
+        run: |
+          # Throwaway values for this job only; never reused.
+          printf 'POSTGRES_PASSWORD=%s\nSITE_ADDRESS=localhost\n' "$(openssl rand -hex 24)" > .env
+          docker compose up --build --detach --wait --wait-timeout 240
+      - name: Health check through Caddy
+        run: |
+          body=$(curl --fail --silent --show-error --max-time 15 --insecure https://localhost/api/health)
+          echo "Response: $body"
+          test "$body" = '{"status":"ok"}'
+      - name: Show the stack's state and logs (on failure)
+        if: failure()
+        run: |
+          docker compose ps --all
+          docker compose logs --no-color --tail 200
+      - name: Stop the stack
+        if: always()
+        run: docker compose down --volumes

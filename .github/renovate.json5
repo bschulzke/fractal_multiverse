@@ -1,0 +1,81 @@
+// Renovate: keeps every dependency and pin current (docs/verification.md,
+// section 2). Protected path: changes need the owner's approval.
+//
+// Patch, minor, digest and pin updates merge on their own once CI is green,
+// after a 7-day cooldown. Majors always wait for the owner. Auto-merging
+// updates go to branches under `renovate/auto/`; the verification guard
+// lets those through without the owner's label only when Renovate opened
+// the PR and made every commit (section 3).
+{
+  $schema: 'https://docs.renovatebot.com/renovate-schema.json',
+  extends: ['config:recommended', 'docker:pinDigests'],
+  timezone: 'America/Los_Angeles',
+
+  // Cooldown: a hijacked release is usually caught within days, so nothing
+  // newer than 7 days is proposed. `strict` holds the PR back until then.
+  minimumReleaseAge: '7 days',
+  internalChecksFilter: 'strict',
+
+  // Commits made through the GitHub API are signed by GitHub; the guard's
+  // Renovate exception requires verified Renovate commits.
+  platformCommit: 'enabled',
+  // The ruleset requires branches to be up to date before merging.
+  rebaseWhen: 'behind-base-branch',
+  automergeType: 'pr',
+  platformAutomerge: true,
+
+  packageRules: [
+    {
+      description: 'Patch, minor, digest and pin updates merge on green CI.',
+      matchUpdateTypes: ['minor', 'patch', 'digest', 'pin', 'pinDigest'],
+      automerge: true,
+      additionalBranchPrefix: 'auto/',
+    },
+    {
+      description: 'Majors never merge on their own.',
+      matchUpdateTypes: ['major'],
+      automerge: false,
+      addLabels: ['major-update'],
+    },
+    {
+      description: '.NET stays on 10, the long-term-support release the projects target. A new major moves the target framework, images and packages together, by hand.',
+      matchPackageNames: [
+        'mcr.microsoft.com/dotnet/**',
+        'Microsoft.AspNetCore*',
+        'Microsoft.EntityFrameworkCore*',
+        'Microsoft.Extensions*',
+        'Npgsql*',
+      ],
+      allowedVersions: '/^10\\./',
+    },
+    {
+      description: 'Postgres stays on 17: a major upgrade needs a data migration.',
+      matchDatasources: ['docker'],
+      matchPackageNames: ['postgres'],
+      allowedVersions: '/^17(\\.|-|$)/',
+    },
+    {
+      description: 'Node: long-term-support (even-numbered) majors only, in the Dockerfile and CI together.',
+      matchPackageNames: ['node'],
+      allowedVersions: '/^\\d*[02468](\\.|-|$)/',
+      groupName: 'Node.js',
+    },
+  ],
+
+  customManagers: [
+    {
+      description: 'Docker images pinned in workflow env vars, marked with a `# renovate:` comment.',
+      customType: 'regex',
+      managerFilePatterns: ['/^\\.github/workflows/[^/]+\\.ya?ml$/'],
+      matchStrings: [
+        '#\\s*renovate: datasource=(?<datasource>docker) depName=(?<depName>\\S+)\\s+[A-Z0-9_]+:\\s*\\S+?:(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]{64})',
+      ],
+    },
+    {
+      description: 'Python tools run through pipx, marked with a `# renovate:` comment.',
+      customType: 'regex',
+      managerFilePatterns: ['/^\\.github/workflows/[^/]+\\.ya?ml$/'],
+      matchStrings: ['#\\s*renovate: datasource=(?<datasource>pypi) depName=(?<depName>\\S+)\\s+[A-Z0-9_]+:\\s*(?<currentValue>\\S+)'],
+    },
+  ],
+}
