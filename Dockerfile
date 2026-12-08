@@ -1,7 +1,7 @@
 # Builds the Vue client and the ASP.NET Core server into one image.
 # The server serves the client's static files and the /api routes.
 
-FROM node:22-alpine AS client
+FROM node:25-alpine AS client
 WORKDIR /client
 COPY client/package.json client/package-lock.json ./
 RUN npm ci
