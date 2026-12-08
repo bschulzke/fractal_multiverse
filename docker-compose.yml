@@ -12,6 +12,10 @@ services:
       interval: 5s
       timeout: 5s
       retries: 12
+    # Runs as the image's postgres user from the start, so it needs no capabilities.
+    user: postgres
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
 
   app:
@@ -24,12 +28,20 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    # The image's HEALTHCHECK probes /api/health (see Dockerfile).
+    healthcheck:
+      start_period: 30s
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
 
   caddy:
     image: caddy:2
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
+    # Caddy is the public entry point: it must listen on every interface, on the
+    # standard HTTP and HTTPS ports (80 is also needed for ACME certificates).
+    # kics-scan ignore-block
     ports:
       - "80:80"
       - "443:443"
@@ -39,6 +51,14 @@ services:
       - caddy_config:/config
     depends_on:
       - app
+    healthcheck:
+      # Caddy's admin API, which only listens inside the container.
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:2019/config/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
 
 volumes:

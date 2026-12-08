@@ -37,12 +37,12 @@ All checks run on every pull request and on pushes to `master`. Every check list
 | Secret detection | gitleaks, plus GitHub secret scanning with push protection | Active |
 | SAST | CodeQL (JavaScript/TypeScript, C#, GitHub Actions) | Active; C# starts once C# code exists |
 | Dependency vulnerabilities (PR diff) | `actions/dependency-review-action`, fails at moderate severity | Active |
-| Dependency vulnerabilities (whole tree) | `npm audit`, `dotnet list package --vulnerable --include-transitive` | npm active; .NET added with the backend scaffold |
+| Dependency vulnerabilities (whole tree) | `npm audit`, `dotnet list package --vulnerable --include-transitive` | Active (.NET runs in the `server` job, and NuGet audit also fails the build) |
 | License and dependency policy | `actions/dependency-review-action` license allowlist | Active |
 | CI configuration security | actionlint and zizmor on every workflow | Active |
-| Infrastructure configuration security | hadolint (Dockerfiles), checkov (compose and any IaC) | Added with the first Dockerfile |
-| Type checking, compiler warnings | Frontend: `vue-tsc --noEmit` in strict mode, ESLint with `--max-warnings 0`. Backend: `dotnet build -warnaserror` with nullable reference types and `AnalysisLevel` `latest-recommended`, set in `Directory.Build.props` | Added with each scaffold |
-| Unit, property, concurrency and failure-mode tests | xUnit + FsCheck (backend), Vitest + fast-check (frontend), real Postgres in CI | Added with each scaffold |
+| Infrastructure configuration security | hadolint (Dockerfiles), KICS (compose files; fails at low severity and above), checkov (Dockerfile rules, and secrets in the Dockerfile and compose files; checkov has no compose rules of its own) | Active (in the `CI configuration security` job) |
+| Type checking, compiler warnings | Frontend: `vue-tsc --noEmit` in strict mode, ESLint with `--max-warnings 0`. Backend: `dotnet build -warnaserror` with nullable reference types and `AnalysisLevel` `latest-recommended`, set in `Directory.Build.props` | Active |
+| Unit, property, concurrency and failure-mode tests | xUnit + FsCheck (backend), Vitest + fast-check (frontend), real Postgres in CI | Backend active: xUnit against a Postgres service container; FsCheck installed for the first feature. Frontend (Vitest + fast-check) not yet added |
 | Acceptance and security tests | Black-box HTTP and Playwright tests against the running app | Added with the first feature |
 | Mutation testing | Stryker.NET and StrykerJS on the risk modules (section 8) | Added with the first risk module |
 
