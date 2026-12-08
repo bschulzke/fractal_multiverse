@@ -16,7 +16,7 @@ RUN dotnet restore FractalMultiverse.Api/FractalMultiverse.Api.csproj
 COPY server/ ./
 RUN dotnet publish FractalMultiverse.Api/FractalMultiverse.Api.csproj -c Release -o /app --no-restore
 
-FROM mcr.microsoft.com/dotnet/aspnet:11.0
+FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app
 # Data Protection key ring, mounted as its own volume.
 RUN mkdir -p /keys && chown "$APP_UID" /keys
