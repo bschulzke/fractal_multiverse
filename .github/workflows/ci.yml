@@ -13,6 +13,23 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
+    services:
+      # Tests run against real Postgres, never an in-memory substitute.
+      postgres:
+        image: postgres:17@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust # throwaway, job-local database
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    defaults:
+      run:
+        working-directory: server
+    # Each check runs even if an earlier one failed, so one failure can't hide another.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -20,7 +37,31 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 10.0.x
-      - run: dotnet build server/FractalMultiverse.Api/FractalMultiverse.Api.csproj -c Release
+      - name: Restore
+        id: restore
+        run: dotnet restore FractalMultiverse.slnx
+      - name: Build (warnings as errors)
+        if: ${{ !cancelled() && steps.restore.outcome == 'success' }}
+        run: dotnet build FractalMultiverse.slnx -c Release --no-restore -warnaserror
+      - name: Test (against Postgres)
+        if: ${{ !cancelled() && steps.restore.outcome == 'success' }}
+        env:
+          FM_TEST_POSTGRES: Host=localhost;Port=5432;Username=postgres;Database=postgres
+        run: dotnet test --solution FractalMultiverse.slnx -c Release --no-restore
+      - name: Vulnerable packages (whole tree)
+        if: ${{ !cancelled() }}
+        run: |
+          report="$RUNNER_TEMP/vulnerable-packages.json"
+          dotnet list FractalMultiverse.slnx package --vulnerable --include-transitive --format json > "$report"
+          cat "$report"
+          # The command exits 0 even when it finds something, so check the report:
+          # fail on any vulnerability, or on any problem (such as a project that didn't restore).
+          if jq -e '((.problems // []) | length) == 0 and ([.. | objects | select(has("vulnerabilities"))] | length) == 0' "$report" > /dev/null; then
+            echo "No vulnerable packages."
+          else
+            echo "::error::Vulnerable packages or listing problems found (see the report above)."
+            exit 1
+          fi
 
   client:
     runs-on: ubuntu-latest
@@ -30,6 +71,7 @@ jobs:
     defaults:
       run:
         working-directory: client
+    # Each check runs even if an earlier one failed, so one failure can't hide another.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -39,8 +81,18 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: client/package-lock.json
-      - run: npm ci
-      - run: npm run build
+      - name: Install
+        id: install
+        run: npm ci
+      - name: Type check
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run type-check
+      - name: Lint (no warnings allowed)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run lint
+      - name: Build
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run build
 
   docker:
     runs-on: ubuntu-latest

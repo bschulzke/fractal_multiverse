@@ -1,16 +1,27 @@
-# Local development: runs only Postgres, reachable on localhost:5432.
-#   docker compose -f compose.dev.yml up -d
+# Local development: runs only Postgres, reachable on localhost:5432 only.
+#   docker compose -f compose.dev.yml up -d --wait
 services:
   db:
     image: postgres:17
     environment:
       POSTGRES_DB: fractal_multiverse
       POSTGRES_USER: fractal
-      POSTGRES_PASSWORD: fractal-dev
+      # No password: the port is bound to 127.0.0.1, and a password committed
+      # to a public repo would protect nothing.
+      POSTGRES_HOST_AUTH_METHOD: trust
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - pgdata-dev:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fractal -d fractal_multiverse"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    # Runs as the image's postgres user from the start, so it needs no capabilities.
+    user: postgres
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
 
 volumes:
   pgdata-dev:

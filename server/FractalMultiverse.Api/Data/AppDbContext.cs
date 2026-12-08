@@ -11,9 +11,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Node> Nodes => Set<Node>();
     public DbSet<GenerationJob> GenerationJobs => Set<GenerationJob>();
 
-    protected override void OnModelCreating(ModelBuilder b)
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        b.Entity<User>(e =>
+        modelBuilder.Entity<User>(e =>
         {
             e.ToTable("users");
             e.Property(x => x.Provider).HasConversion<string>().HasMaxLength(16);
@@ -26,7 +26,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                 .HasForeignKey(t => t.UserId).OnDelete(DeleteBehavior.Cascade);
         });
 
-        b.Entity<ApiKey>(e =>
+        modelBuilder.Entity<ApiKey>(e =>
         {
             e.ToTable("api_keys");
             e.HasKey(x => x.UserId);
@@ -35,7 +35,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(x => x.KeyHint).HasMaxLength(4);
         });
 
-        b.Entity<Tree>(e =>
+        modelBuilder.Entity<Tree>(e =>
         {
             e.ToTable("trees");
             e.Property(x => x.Title).HasMaxLength(Limits.Title);
@@ -46,7 +46,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                 .HasForeignKey(n => n.TreeId).OnDelete(DeleteBehavior.Cascade);
         });
 
-        b.Entity<Node>(e =>
+        modelBuilder.Entity<Node>(e =>
         {
             e.ToTable("nodes");
             e.Property(x => x.Title).HasMaxLength(Limits.Title);
@@ -61,7 +61,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.HasIndex(x => new { x.TreeId, x.ParentId });
         });
 
-        b.Entity<GenerationJob>(e =>
+        modelBuilder.Entity<GenerationJob>(e =>
         {
             e.ToTable("generation_jobs");
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);

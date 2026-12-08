@@ -14,13 +14,25 @@ Requires the .NET 10 SDK, Node 22 and Docker.
 
 ```sh
 # Postgres on localhost:5432
-docker compose -f compose.dev.yml up -d
+docker compose -f compose.dev.yml up -d --wait
 
 # API on http://localhost:5080 (creates the schema on first run)
 dotnet run --project server/FractalMultiverse.Api
 
 # Client on http://localhost:5173, proxying /api to the server
 cd client && npm install && npm run dev
+```
+
+Checks CI runs (see `docs/verification.md`):
+
+```sh
+# Backend: build with warnings as errors, then test against the dev Postgres
+# (or the server named by FM_TEST_POSTGRES)
+dotnet build server/FractalMultiverse.slnx -warnaserror
+cd server && dotnet test --solution FractalMultiverse.slnx
+
+# Frontend
+cd client && npm run type-check && npm run lint && npm run build
 ```
 
 ## Run with Docker Compose

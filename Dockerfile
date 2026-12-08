@@ -10,6 +10,7 @@ RUN npm run build
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS server
 WORKDIR /src
+COPY server/Directory.Build.props ./
 COPY server/FractalMultiverse.Api/FractalMultiverse.Api.csproj FractalMultiverse.Api/
 RUN dotnet restore FractalMultiverse.Api/FractalMultiverse.Api.csproj
 COPY server/ ./
@@ -21,8 +22,12 @@ WORKDIR /app
 RUN mkdir -p /keys && chown "$APP_UID" /keys
 COPY --from=server /app ./
 COPY --from=client /client/dist ./wwwroot
-USER $APP_UID
+# 1654 is the image's non-root "app" user ($APP_UID), written as a number so the host can resolve it.
+USER 1654
 ENV ASPNETCORE_URLS=http://+:8080 \
     DataProtection__KeyPath=/keys
 EXPOSE 8080
+# The image has no curl or wget, so probe /api/health over bash's /dev/tcp.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+    CMD ["bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /api/health HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && head -n 1 <&3 | grep -q ' 200 '"]
 ENTRYPOINT ["dotnet", "FractalMultiverse.Api.dll"]
