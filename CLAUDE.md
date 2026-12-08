@@ -29,3 +29,4 @@ This repo is public. Never commit secrets, real API keys or personal data, inclu
 - Guard tests: `node --test .github/verification-guard/guard.test.cjs`
 
 <!-- Throwaway guard test: do not merge. -->
+<!-- second protected change -->
