@@ -112,19 +112,28 @@ function decide({ protectedFiles, hasApprovedLabel, justApproved, headSha, recor
   return { status: 'approved', approvedSha: recordedSha, removeApproval: false, reason: `Approved at ${recordedSha}; no protected paths changed since.` }
 }
 
-/** Builds the sticky comment the guard keeps on the PR. */
-function commentBody({ decision, protectedFiles, headSha }) {
+/**
+ * Escapes text for the comment. File names come from the pull request, so
+ * they're attacker-controlled: unescaped, a file named like the approval
+ * marker could plant a fake approval record in the guard's own comment.
+ */
+function escapeHtml(text) {
+  return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+}
+
+/** Builds the sticky comment the guard keeps on the PR (or, without markers, the job summary). */
+function commentBody({ decision, protectedFiles, headSha, markers = true }) {
   const icon = { clean: '✅', approved: '✅', 'needs-approval': '⛔' }[decision.status]
   const title = {
     clean: 'No protected verification files are touched by this PR any more.',
     approved: 'This PR changes protected verification infrastructure. **Approved by the owner.**',
     'needs-approval': 'This PR changes protected verification infrastructure. **Owner approval required.**',
   }[decision.status]
-  const lines = [MARKER, `### ${icon} Verification guard`, '', title, '']
+  const lines = [...(markers ? [MARKER] : []), `### ${icon} Verification guard`, '', title, '']
   if (protectedFiles.length > 0) {
-    lines.push('Protected files changed:', '', ...protectedFiles.map((f) => `- \`${f}\``), '')
+    lines.push('Protected files changed:', '', ...protectedFiles.map((f) => `- <code>${escapeHtml(f)}</code>`), '')
   }
-  lines.push(decision.reason, '', `Checked commit: \`${headSha}\``)
+  lines.push(escapeHtml(decision.reason), '', `Checked commit: <code>${escapeHtml(headSha)}</code>`)
   if (decision.status === 'needs-approval') {
     lines.push(
       '',
@@ -133,7 +142,7 @@ function commentBody({ decision, protectedFiles, headSha }) {
         'Agents must never add this label (see CLAUDE.md).',
     )
   }
-  if (decision.approvedSha) lines.push('', `<!-- verification-guard approved-sha: ${decision.approvedSha} -->`)
+  if (markers && decision.approvedSha) lines.push('', `<!-- verification-guard approved-sha: ${decision.approvedSha} -->`)
   return lines.join('\n')
 }
 
@@ -210,10 +219,10 @@ async function run({ github, context, core, patternsFile }) {
     await github.rest.issues.createComment({ owner, repo, issue_number: pr.number, body })
   }
 
-  await core.summary.addRaw(body.replace(/<!--[\s\S]*?-->/g, '')).write()
+  await core.summary.addRaw(commentBody({ decision, protectedFiles, headSha, markers: false })).write()
   if (decision.status === 'needs-approval') core.setFailed(decision.reason)
   else core.info(decision.reason)
   return decision
 }
 
-module.exports = { parsePatterns, globToRegExp, matchProtected, changedPaths, decide, commentBody, recordedShaFrom, run, APPROVED_LABEL, INFRA_LABEL, MARKER }
+module.exports = { escapeHtml, parsePatterns, globToRegExp, matchProtected, changedPaths, decide, commentBody, recordedShaFrom, run, APPROVED_LABEL, INFRA_LABEL, MARKER }
