@@ -9,6 +9,20 @@ updates:
       default-days: 7 # let a compromised release get caught before we adopt it
 
   - package-ecosystem: npm
+    directory: /client
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+
+  - package-ecosystem: nuget
+    directory: /server/FractalMultiverse.Api
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+
+  - package-ecosystem: docker
     directory: /
     schedule:
       interval: weekly
