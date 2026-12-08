@@ -41,22 +41,26 @@ All checks run on every pull request and on pushes to `master`. Every check list
 | License and dependency policy | `actions/dependency-review-action` license allowlist | Active |
 | CI configuration security | actionlint and zizmor on every workflow | Active |
 | Infrastructure configuration security | hadolint (Dockerfiles), KICS (compose files; fails at low severity and above), checkov (Dockerfile rules, and secrets in the Dockerfile and compose files; checkov has no compose rules of its own) | Active (in the `CI configuration security` job) |
+| Production stack starts | `docker compose up --wait` on the real `docker-compose.yml` (hardening included), then `/api/health` through Caddy | Active (in the `docker` job) |
 | Type checking, compiler warnings | Frontend: `vue-tsc --noEmit` in strict mode, ESLint with `--max-warnings 0`. Backend: `dotnet build -warnaserror` with nullable reference types and `AnalysisLevel` `latest-recommended`, set in `Directory.Build.props` | Active |
 | Unit, property, concurrency and failure-mode tests | xUnit + FsCheck (backend), Vitest + fast-check (frontend), real Postgres in CI | Backend active: xUnit against a Postgres service container; FsCheck installed for the first feature. Frontend (Vitest + fast-check) not yet added |
 | Acceptance and security tests | Black-box HTTP and Playwright tests against the running app | Added with the first feature |
 | Mutation testing | Stryker.NET and StrykerJS on the risk modules (section 8) | Added with the first risk module |
 
-Every third-party GitHub Action is pinned to a full commit SHA, and Dependabot keeps the pins current.
+Every third-party GitHub Action is pinned to a full commit SHA, every Docker image to a digest, and every CI tool to an exact version.
+
+**Keeping pins current.** Renovate (`.github/renovate.json5`) proposes updates for all of them, plus the app's npm, NuGet and Docker dependencies. Nothing newer than 7 days is proposed, so a hijacked release has time to be caught. Patch, minor, digest and pin updates merge on their own once every required check passes. Majors always wait for the owner. .NET stays on 10, Postgres on 17 and Node on even-numbered (long-term-support) majors until the owner moves them deliberately.
 
 ## 3. Protected verification infrastructure
 
 These paths decide whether a change is trusted, so changes to them are always flagged:
 
-- `.github/` (workflows, the guard itself, Dependabot, PR template)
+- `.github/` (workflows, the guard itself, the Renovate config, PR template)
 - `CLAUDE.md` and `docs/verification.md`
 - `tests/acceptance/`, `tests/security/`, `tests/fixtures/` (including recorded Claude responses)
 - `tools/evidence/` (evidence page builder and the publishing gate)
-- Tool configuration anywhere: `Directory.Build.props`, `.editorconfig`, `tsconfig*.json`, `eslint.config.*`, Stryker config, `.gitleaks.toml`
+- Tool configuration anywhere: `Directory.Build.props`, `global.json`, `.editorconfig`, `tsconfig*.json`, `eslint.config.*`, Stryker config, `.gitleaks.toml`
+- Every file Renovate could read its config from, since that config decides what merges without review
 
 The full list lives in `.github/verification-guard/protected-paths.txt`.
 
@@ -66,6 +70,13 @@ The full list lives in `.github/verification-guard/protected-paths.txt`.
 - posts one sticky comment listing the protected files,
 - fails the `Verification guard` check until the owner adds `verification-approved`,
 - records which commit was approved. If a later commit touches a protected path again, or the branch is force-pushed so the approved commit is no longer in its history, it removes the label and fails again.
+
+**Renovate exception.** The guard passes a Renovate PR that touches protected paths without the owner's label only when all of these hold:
+
+- Renovate opened it. `renovate[bot]` is a GitHub App identity, so an agent acting through the owner's account can't open a PR as it.
+- Its branch is under `renovate/auto/`, which the Renovate config uses only for patch, minor, digest and pin updates. Majors go to other branches and still need the owner.
+- Every commit was made by Renovate and signed by GitHub.
+- No one else has ever pushed to the branch. The first push by anyone else, the owner included, ends the exception for that PR for good.
 
 **Known limit.** Agents currently act through the owner's GitHub account, so GitHub can't tell an agent's label from the owner's. The guard makes protected changes impossible to miss, not impossible to make. Agents are instructed never to add `verification-approved` (see `CLAUDE.md`). The real fix is to run agents under a separate bot account. After that, a CODEOWNERS rule plus required review makes this enforceable.
 

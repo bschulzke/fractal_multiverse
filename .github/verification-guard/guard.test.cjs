@@ -45,6 +45,11 @@ describe('protected-paths.txt', () => {
       'backend/stryker-config.json',
       'frontend/stryker.config.mjs',
       '.gitleaks.toml',
+      'server/global.json',
+      '.github/renovate.json5',
+      'renovate.json',
+      '.renovaterc.json',
+      'package.json',
     ]) {
       assert.ok(isProtected(f), f)
     }
@@ -57,7 +62,8 @@ describe('protected-paths.txt', () => {
       'backend/tests/Unit/TreeServiceTests.cs',
       'docs/spec.md',
       'README.md',
-      'package.json',
+      'client/package.json',
+      'server/FractalMultiverse.Api/FractalMultiverse.Api.csproj',
       'CLAUDE.md.bak',
       'tests/acceptance-notes.md',
     ]) {
@@ -129,7 +135,7 @@ describe('run (against a fake GitHub API)', () => {
   const patternsFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'guard-test-')), 'protected-paths.txt')
   fs.writeFileSync(patternsFile, 'tests/acceptance/\nCLAUDE.md\n')
 
-  function fakeGitHub({ files, comments = [], compare = { status: 'ahead', files: [] }, compareThrows = false }) {
+  function fakeGitHub({ files, comments = [], compare = { status: 'ahead', files: [] }, compareThrows = false, commits = [] }) {
     const calls = []
     const log = (name) => async (args) => {
       calls.push({ name, args })
@@ -139,7 +145,7 @@ describe('run (against a fake GitHub API)', () => {
       calls,
       paginate: async (method, args) => method({ ...args, __paginate: true }),
       rest: {
-        pulls: { listFiles: async () => files },
+        pulls: { listFiles: async () => files, listCommits: async () => commits },
         issues: {
           listComments: async () => comments,
           getLabel: async () => ({ data: {} }),
@@ -265,5 +271,142 @@ describe('run (against a fake GitHub API)', () => {
     await guard.run({ github, context: context('opened'), core, patternsFile })
     assert.equal(core.failed, null)
     assert.equal(github.calls.length, 0)
+  })
+})
+
+describe('Renovate exception', () => {
+  const REPO = 'o/r'
+  const renovateCommit = (sha = SHA_A) => ({
+    sha,
+    author: { login: guard.RENOVATE_LOGIN },
+    committer: { login: 'web-flow' },
+    commit: { verification: { verified: true } },
+  })
+  const renovatePr = (ref = `${guard.RENOVATE_AUTO_PREFIX}caddy-2.x`) => ({
+    number: 9,
+    user: { login: guard.RENOVATE_LOGIN },
+    head: { sha: SHA_B, ref, repo: { full_name: REPO } },
+    labels: [],
+  })
+  const eligible = (over = {}) =>
+    guard.renovateEligibility({ pr: renovatePr(), repoFullName: REPO, commits: [renovateCommit()], foreignPushSeen: false, ...over })
+
+  test('applies to a patch/minor branch opened and committed only by Renovate', () => {
+    assert.equal(eligible().eligible, true)
+  })
+
+  test('never applies to a PR opened by anyone else, even on a Renovate-looking branch', () => {
+    const pr = { ...renovatePr(), user: { login: 'bschulzke' } }
+    assert.equal(eligible({ pr }).eligible, false)
+  })
+
+  test('never applies to majors (or any branch outside the automatic prefix)', () => {
+    assert.equal(eligible({ pr: renovatePr('renovate/major-dotnet-monorepo') }).eligible, false)
+    assert.equal(eligible({ pr: renovatePr('renovate/caddy-2.x') }).eligible, false)
+  })
+
+  test('never applies to a branch in another repository', () => {
+    const pr = renovatePr()
+    pr.head.repo = { full_name: 'attacker/r' }
+    assert.equal(eligible({ pr }).eligible, false)
+  })
+
+  test('fails if any commit is by someone else, unverified, or committed by another account', () => {
+    const someoneElse = { ...renovateCommit(SHA_B), author: { login: 'bschulzke' } }
+    const unverified = { ...renovateCommit(SHA_B), commit: { verification: { verified: false } } }
+    const otherCommitter = { ...renovateCommit(SHA_B), committer: { login: 'bschulzke' } }
+    for (const extra of [someoneElse, unverified, otherCommitter]) {
+      const r = eligible({ commits: [renovateCommit(), extra] })
+      assert.equal(r.eligible, false)
+      assert.match(r.reason, new RegExp(SHA_B))
+    }
+  })
+
+  test('fails once anyone else has pushed to the branch', () => {
+    assert.equal(eligible({ foreignPushSeen: true }).eligible, false)
+  })
+
+  test('fails when the commit list is empty or too long to check fully', () => {
+    assert.equal(eligible({ commits: [] }).eligible, false)
+    assert.equal(eligible({ commits: Array.from({ length: 250 }, () => renovateCommit()) }).eligible, false)
+  })
+
+  describe('run', () => {
+    const patternsFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'guard-renovate-')), 'protected-paths.txt')
+    fs.writeFileSync(patternsFile, '.github/\n')
+    const core = () => {
+      const c = { failed: null, setFailed: (m) => (c.failed = m), info: () => {}, summary: { addRaw: () => ({ write: async () => {} }) } }
+      return c
+    }
+    const fake = ({ commits = [renovateCommit()], comments = [] } = {}) => {
+      const calls = []
+      const log = (name) => async (args) => {
+        calls.push({ name, args })
+        return { data: {} }
+      }
+      return {
+        calls,
+        paginate: async (method, args) => method(args),
+        rest: {
+          pulls: { listFiles: async () => [{ filename: '.github/workflows/ci.yml' }], listCommits: async () => commits },
+          issues: {
+            listComments: async () => comments,
+            getLabel: async () => ({ data: {} }),
+            createLabel: log('createLabel'),
+            addLabels: log('addLabels'),
+            removeLabel: log('removeLabel'),
+            createComment: log('createComment'),
+            updateComment: log('updateComment'),
+          },
+          repos: { compareCommitsWithBasehead: async () => ({ data: { status: 'ahead', files: [] } }) },
+        },
+      }
+    }
+    const ctx = (action, actor, pr = renovatePr()) => ({ repo: { owner: 'o', repo: 'r' }, actor, payload: { action, pull_request: pr } })
+
+    test('a Renovate patch update to a protected file passes without the label', async () => {
+      const c = core()
+      const d = await guard.run({ github: fake(), context: ctx('opened', guard.RENOVATE_LOGIN), core: c, patternsFile })
+      assert.equal(c.failed, null)
+      assert.equal(d.auto, true)
+    })
+
+    test('a Renovate major update to a protected file still needs approval', async () => {
+      const c = core()
+      await guard.run({ github: fake(), context: ctx('opened', guard.RENOVATE_LOGIN, renovatePr('renovate/major-node')), core: c, patternsFile })
+      assert.ok(c.failed)
+    })
+
+    test('a push by anyone else taints the PR, and the taint outlives later Renovate pushes', async () => {
+      const github = fake()
+      const c = core()
+      await guard.run({ github, context: ctx('synchronize', 'bschulzke'), core: c, patternsFile })
+      assert.match(c.failed, /Someone other than Renovate/)
+      const written = github.calls.find((x) => x.name === 'createComment').args.body
+      assert.ok(written.includes(guard.FOREIGN_PUSH_MARKER))
+
+      // Renovate pushes again: the recorded taint still applies.
+      const later = fake({ comments: [{ id: 1, user: { login: 'github-actions[bot]' }, body: written }] })
+      const c2 = core()
+      await guard.run({ github: later, context: ctx('synchronize', guard.RENOVATE_LOGIN), core: c2, patternsFile })
+      assert.match(c2.failed, /Someone other than Renovate/)
+    })
+
+    test('a taint marker in a comment by anyone but the Actions bot is ignored', async () => {
+      // Only the guard's own comment counts; a forged one can't block or unblock anything.
+      const forged = { id: 2, user: { login: 'someone' }, body: `${guard.MARKER}\n${guard.FOREIGN_PUSH_MARKER}` }
+      const c = core()
+      await guard.run({ github: fake({ comments: [forged] }), context: ctx('synchronize', guard.RENOVATE_LOGIN), core: c, patternsFile })
+      assert.equal(c.failed, null)
+    })
+
+    test('a file name containing the taint marker can’t forge or erase it', async () => {
+      const github = fake()
+      github.rest.pulls.listFiles = async () => [{ filename: `.github/${guard.FOREIGN_PUSH_MARKER}` }]
+      const c = core()
+      await guard.run({ github, context: ctx('opened', guard.RENOVATE_LOGIN), core: c, patternsFile })
+      const written = github.calls.find((x) => x.name === 'createComment').args.body
+      assert.ok(!written.includes(guard.FOREIGN_PUSH_MARKER))
+    })
   })
 })
