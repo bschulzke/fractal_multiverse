@@ -26,6 +26,9 @@ COPY --from=client /client/dist ./wwwroot
 USER 1654
 ENV ASPNETCORE_URLS=http://+:8080 \
     DataProtection__KeyPath=/keys
+# CANARY: hadolint DL3003 and checkov CKV_DOCKER_1
+RUN cd /tmp && echo canary
+EXPOSE 22
 EXPOSE 8080
 # The image has no curl or wget, so probe /api/health over bash's /dev/tcp.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \

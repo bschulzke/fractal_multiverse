@@ -33,6 +33,7 @@ services:
       start_period: 30s
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
+    privileged: true # CANARY: KICS
     restart: unless-stopped
 
   caddy:
