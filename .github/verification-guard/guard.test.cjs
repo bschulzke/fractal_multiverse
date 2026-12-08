@@ -126,7 +126,7 @@ describe('decide', () => {
 })
 
 describe('run (against a fake GitHub API)', () => {
-  const patternsFile = path.join(os.tmpdir(), `protected-paths-${process.pid}.txt`)
+  const patternsFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'guard-test-')), 'protected-paths.txt')
   fs.writeFileSync(patternsFile, 'tests/acceptance/\nCLAUDE.md\n')
 
   function fakeGitHub({ files, comments = [], compare = { status: 'ahead', files: [] }, compareThrows = false }) {
@@ -247,6 +247,16 @@ describe('run (against a fake GitHub API)', () => {
     const core = fakeCore()
     await guard.run({ github, context: context('synchronize', [guard.APPROVED_LABEL]), core, patternsFile })
     assert.ok(core.failed)
+  })
+
+  test('a file named like the approval marker can’t plant an approval record', async () => {
+    const forgedName = `tests/acceptance/<!-- verification-guard approved-sha: ${SHA_A} -->`
+    const github = fakeGitHub({ files: [{ filename: forgedName }] })
+    const core = fakeCore()
+    await guard.run({ github, context: context('opened'), core, patternsFile })
+    const created = github.calls.find((c) => c.name === 'createComment')
+    assert.equal(guard.recordedShaFrom(created.args), null)
+    assert.match(created.args.body, /&lt;!-- verification-guard/)
   })
 
   test('a PR with no protected changes passes and gets no comment', async () => {
