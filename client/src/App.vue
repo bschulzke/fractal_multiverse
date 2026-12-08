@@ -24,7 +24,9 @@ const labels: Record<ApiStatus, string> = {
 <template>
   <main>
     <h1>Multiverse Map</h1>
-    <p :class="status">{{ labels[status] }}</p>
+    <p :class="status">
+      {{ labels[status] }}
+    </p>
   </main>
 </template>
 
