@@ -17,7 +17,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     {
         modelBuilder.Entity<User>(e =>
         {
-            e.ToTable("users"); // CANARY (reverted next): no CHECK constraint
+            // The node cap holds even if application code gets it wrong (SPEC.md, "Limits").
+            e.ToTable("users", t => t.HasCheckConstraint(
+                "CK_users_NodeCount_within_cap", $"\"NodeCount\" BETWEEN 0 AND {Limits.NodesPerUser}"));
             e.Property(x => x.Provider).HasConversion<string>().HasMaxLength(16);
             e.Property(x => x.ProviderUserId).HasMaxLength(128);
             e.Property(x => x.Email).HasMaxLength(320);
