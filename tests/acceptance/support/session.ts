@@ -1,8 +1,9 @@
 // Signing in through the real OAuth redirect flow, in a browser, against the
 // fake provider (fakes/oauth/server.mjs).
-import type { Browser, BrowserContext, Page } from '@playwright/test';
+import { test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { ApiClient, describe, type Cookie } from './api.ts';
 import { APP_URL, FAKE_OAUTH_URL } from './env.ts';
+import { trackContext } from './evidence.ts';
 import { newClientIp, newEmail } from './ids.ts';
 
 export type Provider = 'google' | 'github';
@@ -38,7 +39,15 @@ export interface Session {
 export async function newVisitor(browser: Browser, options: string | VisitorOptions = {}): Promise<Visitor> {
   const { ip = newClientIp(), appUrl = APP_URL, headers: extra = {} } = typeof options === 'string' ? { ip: options } : options;
   const headers = { 'X-Test-Client-Ip': ip, ...extra };
-  const context = await browser.newContext({ baseURL: appUrl, ignoreHTTPSErrors: true, extraHTTPHeaders: headers });
+  const context = await browser.newContext({
+    baseURL: appUrl,
+    ignoreHTTPSErrors: true,
+    extraHTTPHeaders: headers,
+    viewport: { width: 1280, height: 720 },
+    // Evidence: a video of every page (support/evidence.ts attaches it after the test).
+    recordVideo: { dir: test.info().outputPath('videos'), size: { width: 1280, height: 720 } },
+  });
+  await trackContext(context);
   return { context, page: await context.newPage(), ip, appUrl, headers };
 }
 

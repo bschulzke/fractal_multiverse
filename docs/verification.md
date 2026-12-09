@@ -40,6 +40,7 @@ All checks run on every pull request and on pushes to `master`. Every check list
 | Dependency vulnerabilities (whole tree) | `npm audit`, `dotnet list package --vulnerable --include-transitive` | Active (.NET runs in the `server` job, and NuGet audit also fails the build) |
 | License and dependency policy | `actions/dependency-review-action` license allowlist | Active |
 | CI configuration security | actionlint and zizmor on every workflow | Active |
+| Dependency policy | `.github/dependency-policy/`: Renovate's own extract of every dependency, checked against `policy.mjs` | Active |
 | Infrastructure configuration security | hadolint (Dockerfiles), KICS (compose files; fails at low severity and above), checkov (Dockerfile rules, and secrets in the Dockerfile and compose files; checkov has no compose rules of its own) | Active (in the `CI configuration security` job) |
 | Production stack starts | `docker compose up --wait` on the real `docker-compose.yml` (hardening included), then `/api/health` through Caddy | Active (in the `docker` job) |
 | Type checking, compiler warnings | Frontend: `vue-tsc --noEmit` in strict mode, ESLint with `--max-warnings 0`. Backend: `dotnet build -warnaserror` with nullable reference types and `AnalysisLevel` `latest-recommended`, set in `Directory.Build.props` | Active |
@@ -50,6 +51,12 @@ All checks run on every pull request and on pushes to `master`. Every check list
 Every third-party GitHub Action is pinned to a full commit SHA, every Docker image to a digest, and every CI tool to an exact version.
 
 **Keeping pins current.** Renovate (`.github/renovate.json5`) proposes updates for all of them, plus the app's npm, NuGet and Docker dependencies. Nothing newer than 7 days is proposed, so a hijacked release has time to be caught. Patch, minor, digest and pin updates merge on their own once every required check passes. Majors always wait for the owner. .NET stays on 10, Postgres on 17 and Node on even-numbered (long-term-support) majors until the owner moves them deliberately.
+
+**The dependency policy check** (`.github/dependency-policy/`) is the second line behind Renovate's config. On every pull request it runs Renovate's own extract (the same Renovate version as the hosted app) and checks three things:
+
+- **Every dependency belongs to a family** in `policy.mjs`. A dependency no family claims, such as a new kind of tool version in a workflow, fails until someone decides its rules. The list is closed, like the authorization matrix (section 5).
+- **Every family's rules hold on the commit itself**, whoever opened the pull request. Every .NET piece matches the projects' target framework. The app's Node.js versions share one even (long-term-support) major. Postgres versions match. Every action is pinned to a commit SHA. If Renovate's config misses something, Renovate's own pull request fails here.
+- **Renovate tracks every pin.** A separate scan of the repo's files finds every manifest, digest, action SHA, `*-version` input and pinned `*_VERSION`/`*_IMAGE` variable, and fails on any Renovate doesn't account for. Renovate can't keep current what it never reads.
 
 ## 3. Protected verification infrastructure
 
@@ -69,7 +76,8 @@ The full list lives in `.github/verification-guard/protected-paths.txt`.
 - adds the `verification-infra` label,
 - posts one sticky comment listing the protected files,
 - fails the `Verification guard` check until the owner adds `verification-approved`,
-- records which commit was approved. If a later commit touches a protected path again, or the branch is force-pushed so the approved commit is no longer in its history, it removes the label and fails again.
+- records what was approved: each protected file the PR changes, and its exact content. If any of that changes later (a file's content is edited, a protected file is added, removed or renamed), it removes the label and fails again. Updating the branch from `master`, a rebase or a force-push doesn't revoke the approval as long as the PR's own protected changes stay identical, because changes that came in from `master` were reviewed when they merged there.
+- fails closed if the PR changes more than 3,000 files, since GitHub won't list them all.
 
 **Renovate exception.** The guard passes a Renovate PR that touches protected paths without the owner's label only when all of these hold:
 
@@ -82,21 +90,24 @@ The full list lives in `.github/verification-guard/protected-paths.txt`.
 
 ## 4. Evidence page and sensitive data
 
-CI builds one evidence page per PR, readable on a phone, containing:
+CI builds one evidence page per PR from the acceptance run, and publishes it to GitHub Pages at `https://bschulzke.github.io/fractal_multiverse/pr-<number>/`. A comment on the PR links it, and the page is removed when the PR closes. It contains:
 
-- every acceptance sentence with its test's pass/fail result,
-- screenshots and short Playwright videos of each user flow,
-- API request/response transcripts,
-- database rows before and after each acceptance step,
-- mutation scores for the risk modules, and links to every CI check.
+- every acceptance test with its pass/fail result and, for failures, the first lines of the error,
+- a video and final screenshots of every browser page each test opened,
+- a transcript of every API call each test made,
+- the commit, and a link to the CI run with every check.
+
+Still to come: database rows before and after each acceptance step, and mutation scores (section 8).
 
 This repo is public, so **everything published must be safe to publish**. These protections apply, in order:
 
 1. **Synthetic data only.** Evidence runs use seeded fixture accounts (`@example.test` emails), fixture API keys in a recognizable fake format (`sk-ant-FIXTURE-…`) and recorded Claude responses. The evidence job has no access to real secrets. The live smoke test (section 9) runs in a separate GitHub environment and produces no screenshots or transcripts.
-2. **Masking.** UI elements that can show sensitive values (API keys, emails, session details) carry `data-sensitive`, and Playwright masks them in every screenshot and video. A test fails if any key, password or email field lacks the attribute.
-3. **Transcript redaction.** Transcripts keep only allowlisted headers (no `Authorization`, `x-api-key` or `Cookie`), and bodies pass through a redactor.
-4. **Publishing gate.** Before anything is uploaded, the gate scans all evidence: OCR text from every screenshot and sampled video frames, plus all transcripts. It uses gitleaks plus custom rules: any `sk-ant-` string that isn't a fixture key, JWTs, emails outside `example.test`, and database connection strings. Any hit fails CI and nothing is published.
-5. **The gate is tested.** A canary test plants a realistic fake key in a screenshot and a transcript, and the gate must block both.
+2. **Masking.** UI elements that can show sensitive values (API keys, emails, session details) carry `data-sensitive`. Every page the suite opens gets `tests/acceptance/support/mask.css` injected (`mask.js`) as soon as the document exists, which blacks those elements out. Because it is CSS in the page, it covers videos as well as screenshots. A test fails if any key, password or email field lacks the attribute.
+3. **Transcript redaction.** Transcripts keep only allowlisted headers (never `Authorization`, `x-api-key`, `Cookie` or `Set-Cookie`), and every `sk-ant-` string in a URL or body is redacted, fixtures included (`support/evidence.ts`).
+4. **Publishing gate** (`tools/evidence/gate.mjs`). Before anything is uploaded, the gate scans every file the page would publish: text files directly, and screenshots and one frame per second of every video through OCR. It fails on any Anthropic key that isn't a fixture or redacted, a PEM private key or an AWS key ID (also in OCR text, tolerating OCR's stray spaces and dashes); JWTs, GitHub tokens, database connection strings with a password, and emails outside `example.test` (exact text only, so OCR noise can't block publishing); this run's real secrets from `.env` (the database password and HMAC secret), anywhere; and any file type it can't read. Any finding fails CI, and nothing is uploaded or published.
+5. **The gate tests itself on every run.** Before scanning, it must pass a self-test on a canary (`tests/acceptance/scripts/gate-canary.mjs`): a freshly generated, realistic fake key, served to the browser the way the app's pages are and masked exactly as in the tests. The gate must catch the visible key in a screenshot, a video and a transcript, and catch a planted copy of a run secret. OCR must read the visible key (a control) and must read nothing of a second key inside a `data-sensitive` element. If any part fails, nothing is published.
+
+Publishing runs in its own job (`Publish evidence`), which never runs the app's code. It rebuilds the `gh-pages` branch as a single commit each time, so evidence doesn't pile up in history.
 
 ## 5. Authorization (OWASP ASVS 5.0.0)
 

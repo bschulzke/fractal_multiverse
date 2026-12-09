@@ -20,6 +20,7 @@ This repo is public. Never commit secrets, real API keys or personal data, inclu
 - Acceptance tests are black-box: they use HTTP or the browser against the running app, plus database state, and never import application internals.
 - Tests and evidence use synthetic data only: `@example.test` emails, `sk-ant-FIXTURE-…` keys, and recorded Claude responses from `tests/fixtures/claude/`. Never call the real Claude API outside the live smoke test.
 - Mark UI elements that can show keys, emails or session details with `data-sensitive`.
+- If the **Dependency policy** check reports an unclassified dependency, stop and say so in the PR. Which rules a new kind of dependency follows is the owner's decision (`.github/dependency-policy/policy.mjs` is protected).
 
 ## Workflow
 
