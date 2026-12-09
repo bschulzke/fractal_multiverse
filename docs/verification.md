@@ -179,7 +179,6 @@ Regeneration joins the list when it's built. The share of planted bugs the tests
 Limits:
 
 - Only the server's own tests run against the planted bugs. Rebuilding the whole stack for each one would take hours, so the acceptance and security suites aren't part of the score. Code that only they test, such as the per-user API rate limit in `Program.cs`, isn't in the list.
-- Mutants are compiled with warnings not treated as errors, so a planted bug that only triggers an analyzer warning is still tested rather than discarded. The normal build keeps warnings as errors.
 - The client has no risk logic yet, so StrykerJS isn't set up. It's added when the client gets some.
 
 ## 9. Testing the Claude API
