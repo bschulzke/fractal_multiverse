@@ -168,7 +168,19 @@ Failure-mode tests inject each fault and assert three things: the user sees a cl
 
 ## 8. Mutation testing
 
-Stryker.NET and StrykerJS run on the risk modules: authorization checks, node-limit enforcement, regeneration, API-key storage and rate limiting. Each reports the share of planted bugs the tests caught. Initial threshold: 80% on risk modules, below which CI fails. Surviving mutants are listed on the evidence page.
+Stryker.NET (the `mutation` job in `ci.yml`, pinned in `server/.config/dotnet-tools.json`) plants one small bug at a time in the server's risk modules and runs the server tests against each. The risk modules are:
+
+- authorization checks: `AccountEndpoints`, `TreeEndpoints` and `AccountService`, which holds sessions and the signup limit;
+- node-limit enforcement: `TreeService` and `TreeRules`;
+- API-key storage: `ApiKeyService`, `KeyedHasher` and `KeyRedactor`.
+
+Regeneration joins the list when it's built. The share of planted bugs the tests catch is the mutation score. Below 80% (the `break` threshold in `server/FractalMultiverse.Tests/stryker-config.json`) the job fails. The evidence page links a mutation report with the score per file and every planted bug the tests missed, with the line it changed. That report passes the publishing gate before it's uploaded.
+
+Limits:
+
+- Only the server's own tests run against the planted bugs. Rebuilding the whole stack for each one would take hours, so the acceptance and security suites aren't part of the score. Code that only they test, such as the per-user API rate limit in `Program.cs`, isn't in the list.
+- Mutants are compiled with warnings not treated as errors, so a planted bug that only triggers an analyzer warning is still tested rather than discarded. The normal build keeps warnings as errors.
+- The client has no risk logic yet, so StrykerJS isn't set up. It's added when the client gets some.
 
 ## 9. Testing the Claude API
 
