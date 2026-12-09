@@ -44,6 +44,11 @@ test('the page shows the score and the missed mutants, with code escaped', () =>
   assert.match(html, /abcdef1/);
 });
 
+test('files with no mutant that counts (outside the mutate list) are left out', () => {
+  const s = summarize({ files: { '/w/server/Out.cs': { source: 'x', mutants: [m('Ignored'), m('CompileError')] }, '/w/server/In.cs': { source: 'x', mutants: [m('Killed')] } } });
+  assert.deepEqual(s.files.map((f) => f.path), ['server/In.cs']);
+});
+
 test('with nothing missed the page says so, and the job summary has a row per file', () => {
   const s = summarize({ files: { '/w/server/A.cs': { source: 'x', mutants: [m('Killed')] } } });
   assert.match(renderHtml(s), /Planted bugs the tests missed<\/h2>\n<p>None\.<\/p>/);

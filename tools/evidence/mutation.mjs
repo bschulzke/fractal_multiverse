@@ -48,6 +48,8 @@ export function summarize(report) {
         .sort((a, b) => a.line - b.line);
       return { path, ...score(mutants), missed };
     })
+    // Files outside the mutate list have only Ignored mutants: leave them out.
+    .filter((f) => f.detected + f.undetected > 0)
     .sort((a, b) => (a.path < b.path ? -1 : 1));
   return { files, total: score(Object.values(report.files ?? {}).flatMap((f) => f.mutants ?? [])) };
 }
