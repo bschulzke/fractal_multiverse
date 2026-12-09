@@ -2,7 +2,6 @@ using FractalMultiverse.Api.Data;
 using FractalMultiverse.Api.Domain;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 
 namespace FractalMultiverse.Api.ApiKeys;
 
@@ -71,8 +70,27 @@ public sealed class ApiKeyService(
 
         var hint = key[^4..];
         var encrypted = _protector.Protect(key);
-        var now = clock.GetUtcNow();
 
+        // Two accounts swapping keys at the same moment each wait on the other's uncommitted
+        // index entry; Postgres aborts one of them. Running it again gives the right answer.
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return await StoreAsync(userId, hash, encrypted, hint, ct);
+            }
+            catch (Exception ex) when (attempt < MaxAttempts && PostgresErrors.IsRetryable(ex))
+            {
+                db.ChangeTracker.Clear();
+            }
+        }
+    }
+
+    private const int MaxAttempts = 3;
+
+    private async Task<KeyRegistration> StoreAsync(Guid userId, byte[] hash, string encrypted, string hint, CancellationToken ct)
+    {
+        var now = clock.GetUtcNow();
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         // One registration per account at a time, so an account's own concurrent requests
         // never collide on the api_keys primary key and get mistaken for another account's key.
@@ -96,7 +114,7 @@ public sealed class ApiKeyService(
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
         }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        catch (Exception ex) when (PostgresErrors.IsUniqueViolation(ex))
         {
             await tx.RollbackAsync(ct);
             db.ChangeTracker.Clear();

@@ -80,6 +80,51 @@ public class ApiKeyConcurrencyTests
     }
 
     /// <summary>
+    /// Two accounts swapping keys at the same moment: A asks for B's key while B asks for A's. Both
+    /// requests pass the early lookup before either key is stored, then race. Each transaction can end
+    /// up waiting on the other's uncommitted index entry, and Postgres aborts one with a deadlock.
+    /// Both must still be answered as conflicts, never as an error, and neither stored key may change.
+    /// </summary>
+    [Fact]
+    public async Task TwoAccountsSwappingKeysAtOnceBothGetAConflictAndKeepTheirKeys()
+    {
+        await using var db = await SchemaDatabase.CreateAsync();
+        var ct = TestContext.Current.CancellationToken;
+        for (var round = 0; round < 30; round++)
+        {
+            var users = await db.AddUsersAsync(2);
+            var (a, b) = (users[0], users[1]);
+            var (keyA, keyB) = (NewKey(), NewKey());
+
+            var held = new HeldValidator();
+            async Task<KeyRegistration> RegisterAsync(Guid user, string key, IAnthropicKeyValidator validator)
+            {
+                await using var ctx = db.NewContext();
+                return await new ApiKeyService(ctx, Hasher, validator, DataProtection, TimeProvider.System).RegisterAsync(user, key, ct);
+            }
+
+            // The swap requests pass the "is it taken?" lookup now, while neither key is stored...
+            var aWantsB = Task.Run(() => RegisterAsync(a, keyB, held), ct);
+            var bWantsA = Task.Run(() => RegisterAsync(b, keyA, held), ct);
+            while (held.Waiting < 2)
+            {
+                await Task.Delay(5, ct);
+            }
+            // ...then each account stores its own key, and the swap requests are released together.
+            Assert.Equal(KeyRegistrationOutcome.Registered, (await RegisterAsync(a, keyA, new AcceptingValidator())).Outcome);
+            Assert.Equal(KeyRegistrationOutcome.Registered, (await RegisterAsync(b, keyB, new AcceptingValidator())).Outcome);
+            held.Release();
+            var results = await Task.WhenAll(aWantsB, bWantsA);
+
+            Assert.All(results, r => Assert.Equal(KeyRegistrationOutcome.Conflict, r.Outcome));
+            await using var check = db.NewContext();
+            var rows = await check.ApiKeys.Where(k => users.Contains(k.UserId)).ToDictionaryAsync(k => k.UserId, ct);
+            Assert.Equal(Hasher.HashApiKey(keyA), rows[a].KeyHash);
+            Assert.Equal(Hasher.HashApiKey(keyB), rows[b].KeyHash);
+        }
+    }
+
+    /// <summary>
     /// Random batches of concurrent registrations, several accounts and several keys mixed. After each
     /// batch: no key is held by two accounts, no account holds two keys, every stored key is one its
     /// account registered successfully, and an account is activated exactly when one of its registrations succeeded.
