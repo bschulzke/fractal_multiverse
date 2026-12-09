@@ -109,7 +109,10 @@ jobs:
         working-directory: server/FractalMultiverse.Tests
         env:
           FM_TEST_POSTGRES: Host=localhost;Port=5432;Username=postgres;Database=postgres
-        run: dotnet stryker --output "$RUNNER_TEMP/stryker"
+        # Mutants compile with warnings as warnings, so a planted bug that only
+        # trips an analyzer is tested instead of discarded. (The config file
+        # can't hold build properties.) The normal build keeps -warnaserror.
+        run: dotnet stryker --output "$RUNNER_TEMP/stryker" --build-property "TreatWarningsAsErrors=false"
       - name: Mutation report (job summary and evidence page)
         id: report
         if: ${{ !cancelled() && steps.stryker.outcome != 'skipped' }}
