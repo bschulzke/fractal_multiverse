@@ -16,7 +16,7 @@ docker compose -p fm-acceptance -f docker-compose.yml -f tests/acceptance/compos
 cd tests/acceptance
 npm ci
 npx playwright install chromium
-npx playwright test
+npm test   # browser tests, then the production-startup tests; never both at once
 
 docker compose -p fm-acceptance -f docker-compose.yml -f tests/acceptance/compose.test.yml down --volumes
 ```
