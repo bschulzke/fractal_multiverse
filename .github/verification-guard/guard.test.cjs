@@ -94,7 +94,10 @@ test('a renamed file counts under both its old and new names', () => {
 })
 
 describe('decide', () => {
-  const base = { protectedFiles: ['CLAUDE.md'], hasApprovedLabel: false, justApproved: false, headSha: SHA_B, recordedSha: null, protectedSinceApproval: [] }
+  const change = (path, sha, status = 'modified') => ({ path, from: null, status, sha })
+  const approvedChanges = [change('CLAUDE.md', 'c1'), change('tests/acceptance/a.spec.ts', 'a1', 'added')]
+  const record = { sha: SHA_A, changes: approvedChanges }
+  const base = { protectedFiles: ['CLAUDE.md'], hasApprovedLabel: false, justApproved: false, headSha: SHA_B, record: null, currentChanges: approvedChanges }
 
   test('passes when no protected path changed', () => {
     assert.equal(guard.decide({ ...base, protectedFiles: [] }).status, 'clean')
@@ -104,29 +107,48 @@ describe('decide', () => {
     assert.equal(guard.decide(base).status, 'needs-approval')
   })
 
-  test('approving records the current commit', () => {
+  test('approving records the commit and the PR’s protected changes as they are now', () => {
     const d = guard.decide({ ...base, hasApprovedLabel: true, justApproved: true })
-    assert.deepEqual([d.status, d.approvedSha], ['approved', SHA_B])
+    assert.equal(d.status, 'approved')
+    assert.deepEqual(d.record, { sha: SHA_B, changes: approvedChanges })
   })
 
-  test('stays approved while later commits leave protected paths alone', () => {
-    const d = guard.decide({ ...base, hasApprovedLabel: true, recordedSha: SHA_A, protectedSinceApproval: [] })
-    assert.deepEqual([d.status, d.approvedSha, d.removeApproval], ['approved', SHA_A, false])
+  test('stays approved while the PR’s protected changes are exactly what was approved (whatever else changed)', () => {
+    const d = guard.decide({ ...base, hasApprovedLabel: true, record })
+    assert.deepEqual([d.status, d.removeApproval], ['approved', false])
+    assert.deepEqual(d.record, record)
   })
 
-  test('revokes approval when a later commit touches a protected path', () => {
-    const d = guard.decide({ ...base, hasApprovedLabel: true, recordedSha: SHA_A, protectedSinceApproval: ['tests/acceptance/x.ts'] })
+  test('revokes approval when an approved protected file’s content changes', () => {
+    const d = guard.decide({ ...base, hasApprovedLabel: true, record, currentChanges: [change('CLAUDE.md', 'c2'), approvedChanges[1]] })
     assert.deepEqual([d.status, d.removeApproval], ['needs-approval', true])
-    assert.match(d.reason, /tests\/acceptance\/x\.ts/)
+    assert.match(d.reason, /CLAUDE\.md/)
+    assert.doesNotMatch(d.reason, /a\.spec\.ts/)
   })
 
-  test('revokes approval when the approved commit is no longer in the history (force-push)', () => {
-    const d = guard.decide({ ...base, hasApprovedLabel: true, recordedSha: SHA_A, protectedSinceApproval: null })
+  test('revokes approval when the PR starts changing another protected file, or stops changing one', () => {
+    const added = guard.decide({ ...base, hasApprovedLabel: true, record, currentChanges: [...approvedChanges, change('tests/security/x.ts', 'x1', 'added')] })
+    assert.match(added.reason, /tests\/security\/x\.ts/)
+    const dropped = guard.decide({ ...base, hasApprovedLabel: true, record, currentChanges: [approvedChanges[0]] })
+    assert.match(dropped.reason, /tests\/acceptance\/a\.spec\.ts/)
+    assert.equal(added.status, 'needs-approval')
+    assert.equal(dropped.status, 'needs-approval')
+  })
+
+  test('a rename or a deletion with the same file name still counts as a different change', () => {
+    const renamed = guard.decide({ ...base, hasApprovedLabel: true, record, currentChanges: [{ ...approvedChanges[0], from: 'OLD.md', status: 'renamed' }, approvedChanges[1]] })
+    assert.equal(renamed.status, 'needs-approval')
+    const deleted = guard.decide({ ...base, hasApprovedLabel: true, record, currentChanges: [{ ...approvedChanges[0], status: 'removed' }, approvedChanges[1]] })
+    assert.equal(deleted.status, 'needs-approval')
+  })
+
+  test('does not trust a label the guard never recorded (including a record from the old commit-based guard)', () => {
+    const d = guard.decide({ ...base, hasApprovedLabel: true, record: null })
     assert.deepEqual([d.status, d.removeApproval], ['needs-approval', true])
   })
 
-  test('does not trust a label the guard never recorded', () => {
-    const d = guard.decide({ ...base, hasApprovedLabel: true, recordedSha: null })
+  test('fails closed when the PR’s file list is too long to read in full', () => {
+    const d = guard.decide({ ...base, hasApprovedLabel: true, record, currentChanges: null })
     assert.deepEqual([d.status, d.removeApproval], ['needs-approval', true])
   })
 })
@@ -135,7 +157,7 @@ describe('run (against a fake GitHub API)', () => {
   const patternsFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'guard-test-')), 'protected-paths.txt')
   fs.writeFileSync(patternsFile, 'tests/acceptance/\nCLAUDE.md\n')
 
-  function fakeGitHub({ files, comments = [], compare = { status: 'ahead', files: [] }, compareThrows = false, commits = [] }) {
+  function fakeGitHub({ files, comments = [], commits = [] }) {
     const calls = []
     const log = (name) => async (args) => {
       calls.push({ name, args })
@@ -154,12 +176,6 @@ describe('run (against a fake GitHub API)', () => {
           removeLabel: log('removeLabel'),
           createComment: log('createComment'),
           updateComment: log('updateComment'),
-        },
-        repos: {
-          compareCommitsWithBasehead: async () => {
-            if (compareThrows) throw new Error('No common ancestor')
-            return { data: compare }
-          },
         },
       },
     }
@@ -188,80 +204,94 @@ describe('run (against a fake GitHub API)', () => {
     assert.doesNotMatch(created.args.body, /src\/app\.ts/)
   })
 
-  test('approval records the commit in a comment only the Actions bot can write', async () => {
-    const github = fakeGitHub({ files: [{ filename: 'CLAUDE.md' }] })
+  const recordComment = (record) => guardComment(`<!-- verification-guard approved: ${guard.encodeRecord(record)} -->`)
+  const approvedClaude = { sha: SHA_A, changes: [{ path: 'CLAUDE.md', from: null, status: 'modified', sha: 'c1' }] }
+
+  test('approval records the PR’s protected changes in a comment only the Actions bot can write', async () => {
+    const github = fakeGitHub({ files: [{ filename: 'CLAUDE.md', status: 'modified', sha: 'c1' }, { filename: 'src/app.ts', status: 'modified', sha: 's1' }] })
     const core = fakeCore()
     await guard.run({ github, context: context('labeled', [guard.APPROVED_LABEL], { name: guard.APPROVED_LABEL }), core, patternsFile })
     assert.equal(core.failed, null)
     const created = github.calls.find((c) => c.name === 'createComment')
-    assert.equal(guard.recordedShaFrom(created.args), SHA_B)
+    assert.deepEqual(guard.recordFrom(created.args), { sha: SHA_B, changes: approvedClaude.changes })
   })
 
   test('ignores an approval record in a comment written by anyone but the Actions bot', async () => {
-    const forged = { id: 2, user: { login: 'someone' }, body: `${guard.MARKER}\n<!-- verification-guard approved-sha: ${SHA_A} -->` }
-    const github = fakeGitHub({ files: [{ filename: 'CLAUDE.md' }], comments: [forged] })
+    const forged = { id: 2, user: { login: 'someone' }, body: `${guard.MARKER}\n<!-- verification-guard approved: ${guard.encodeRecord(approvedClaude)} -->` }
+    const github = fakeGitHub({ files: [{ filename: 'CLAUDE.md', status: 'modified', sha: 'c1' }], comments: [forged] })
     const core = fakeCore()
     await guard.run({ github, context: context('synchronize', [guard.APPROVED_LABEL]), core, patternsFile })
     assert.ok(core.failed)
     assert.ok(github.calls.some((c) => c.name === 'removeLabel' && c.args.name === guard.APPROVED_LABEL))
   })
 
-  test('a later protected change revokes the approval', async () => {
-    const github = fakeGitHub({
-      files: [{ filename: 'CLAUDE.md' }],
-      comments: [guardComment(`<!-- verification-guard approved-sha: ${SHA_A} -->`)],
-      compare: { status: 'ahead', files: [{ filename: 'tests/acceptance/a.spec.ts' }] },
-    })
-    const core = fakeCore()
-    await guard.run({ github, context: context('synchronize', [guard.APPROVED_LABEL, guard.INFRA_LABEL]), core, patternsFile })
-    assert.match(core.failed, /tests\/acceptance\/a\.spec\.ts/)
-    assert.ok(github.calls.some((c) => c.name === 'removeLabel' && c.args.name === guard.APPROVED_LABEL))
-    const updated = github.calls.find((c) => c.name === 'updateComment')
-    assert.equal(guard.recordedShaFrom(updated.args), null)
-  })
-
-  test('a later unprotected change keeps the approval', async () => {
-    const github = fakeGitHub({
-      files: [{ filename: 'CLAUDE.md' }, { filename: 'src/app.ts' }],
-      comments: [guardComment(`<!-- verification-guard approved-sha: ${SHA_A} -->`)],
-      compare: { status: 'ahead', files: [{ filename: 'src/app.ts' }] },
-    })
+  test('updating the branch from master keeps the approval: master’s changes are not the PR’s', async () => {
+    // After merging master, the PR's own file list is unchanged: GitHub lists a
+    // PR's files against its base, so master's protected changes aren't in it.
+    const github = fakeGitHub({ files: [{ filename: 'CLAUDE.md', status: 'modified', sha: 'c1' }, { filename: 'src/app.ts', status: 'modified', sha: 's2' }], comments: [recordComment(approvedClaude)] })
     const core = fakeCore()
     const d = await guard.run({ github, context: context('synchronize', [guard.APPROVED_LABEL, guard.INFRA_LABEL]), core, patternsFile })
     assert.equal(core.failed, null)
-    assert.equal(d.approvedSha, SHA_A)
+    assert.deepEqual(d.record, approvedClaude)
+    assert.equal(guard.recordFrom(github.calls.find((c) => c.name === 'updateComment').args).sha, SHA_A)
   })
 
-  test('a force-push that drops the approved commit from the history revokes the approval', async () => {
-    const github = fakeGitHub({
-      files: [{ filename: 'CLAUDE.md' }],
-      comments: [guardComment(`<!-- verification-guard approved-sha: ${SHA_A} -->`)],
-      compare: { status: 'diverged', files: [] },
-    })
+  test('a later change to an approved protected file revokes the approval', async () => {
+    const github = fakeGitHub({ files: [{ filename: 'CLAUDE.md', status: 'modified', sha: 'c2' }], comments: [recordComment(approvedClaude)] })
     const core = fakeCore()
-    await guard.run({ github, context: context('synchronize', [guard.APPROVED_LABEL]), core, patternsFile })
-    assert.match(core.failed, /no longer an ancestor/)
+    await guard.run({ github, context: context('synchronize', [guard.APPROVED_LABEL, guard.INFRA_LABEL]), core, patternsFile })
+    assert.match(core.failed, /no longer what was approved .*CLAUDE\.md/)
     assert.ok(github.calls.some((c) => c.name === 'removeLabel' && c.args.name === guard.APPROVED_LABEL))
+    assert.equal(guard.recordFrom(github.calls.find((c) => c.name === 'updateComment').args), null)
   })
 
-  test('fails closed when the comparison API errors', async () => {
+  test('a later change that adds a protected file revokes the approval', async () => {
     const github = fakeGitHub({
-      files: [{ filename: 'CLAUDE.md' }],
-      comments: [guardComment(`<!-- verification-guard approved-sha: ${SHA_A} -->`)],
-      compareThrows: true,
+      files: [{ filename: 'CLAUDE.md', status: 'modified', sha: 'c1' }, { filename: 'tests/acceptance/new.spec.ts', status: 'added', sha: 'n1' }],
+      comments: [recordComment(approvedClaude)],
     })
     const core = fakeCore()
     await guard.run({ github, context: context('synchronize', [guard.APPROVED_LABEL]), core, patternsFile })
-    assert.ok(core.failed)
+    assert.match(core.failed, /tests\/acceptance\/new\.spec\.ts/)
+  })
+
+  test('a force-push or rebase that leaves the protected changes identical keeps the approval', async () => {
+    const github = fakeGitHub({ files: [{ filename: 'CLAUDE.md', status: 'modified', sha: 'c1' }], comments: [recordComment(approvedClaude)] })
+    const core = fakeCore()
+    await guard.run({ github, context: context('synchronize', [guard.APPROVED_LABEL]), core, patternsFile })
+    assert.equal(core.failed, null)
+  })
+
+  test('fails closed when the PR changes too many files to read', async () => {
+    const files = Array.from({ length: 3000 }, (_, i) => ({ filename: i === 0 ? 'CLAUDE.md' : `src/f${i}.ts`, status: 'modified', sha: 'x' }))
+    const github = fakeGitHub({ files, comments: [recordComment(approvedClaude)] })
+    const core = fakeCore()
+    await guard.run({ github, context: context('synchronize', [guard.APPROVED_LABEL]), core, patternsFile })
+    assert.match(core.failed, /more than 3000 files/)
+  })
+
+  test('an unreadable approval record is treated as no record', async () => {
+    const github = fakeGitHub({ files: [{ filename: 'CLAUDE.md', status: 'modified', sha: 'c1' }], comments: [guardComment('<!-- verification-guard approved: bm90IGpzb24= -->')] })
+    const core = fakeCore()
+    await guard.run({ github, context: context('synchronize', [guard.APPROVED_LABEL]), core, patternsFile })
+    assert.match(core.failed, /no record of what was approved/)
+  })
+
+  test('an approval record without a commit and a list of changes is not a record', () => {
+    const body = (obj) => ({ body: `<!-- verification-guard approved: ${guard.encodeRecord(obj)} -->` })
+    assert.equal(guard.recordFrom(body({ changes: approvedClaude.changes })), null)
+    assert.equal(guard.recordFrom(body({ sha: SHA_A, changes: 'CLAUDE.md' })), null)
+    assert.equal(guard.recordFrom(body([])), null)
+    assert.deepEqual(guard.recordFrom(body(approvedClaude)), approvedClaude)
   })
 
   test('a file named like the approval marker can’t plant an approval record', async () => {
-    const forgedName = `tests/acceptance/<!-- verification-guard approved-sha: ${SHA_A} -->`
-    const github = fakeGitHub({ files: [{ filename: forgedName }] })
+    const forgedName = `tests/acceptance/<!-- verification-guard approved: ${guard.encodeRecord(approvedClaude)} -->`
+    const github = fakeGitHub({ files: [{ filename: forgedName, status: 'added', sha: 'f1' }] })
     const core = fakeCore()
     await guard.run({ github, context: context('opened'), core, patternsFile })
     const created = github.calls.find((c) => c.name === 'createComment')
-    assert.equal(guard.recordedShaFrom(created.args), null)
+    assert.equal(guard.recordFrom(created.args), null)
     assert.match(created.args.body, /&lt;!-- verification-guard/)
   })
 
@@ -358,7 +388,6 @@ describe('Renovate exception', () => {
             createComment: log('createComment'),
             updateComment: log('updateComment'),
           },
-          repos: { compareCommitsWithBasehead: async () => ({ data: { status: 'ahead', files: [] } }) },
         },
       }
     }

@@ -14,7 +14,8 @@ const path = require('node:path')
 const INFRA_LABEL = 'verification-infra'
 const APPROVED_LABEL = 'verification-approved'
 const MARKER = '<!-- verification-guard -->'
-const SHA_MARKER = /<!-- verification-guard approved-sha: ([0-9a-f]{40}) -->/
+// The approval record: base64 JSON, so file names (attacker-controlled) can't break out of the comment.
+const RECORD_MARKER = /<!-- verification-guard approved: ([A-Za-z0-9+/=]+) -->/
 const FOREIGN_PUSH_MARKER = '<!-- verification-guard foreign-push -->'
 
 // Renovate exception (docs/verification.md, section 3). Renovate's patch,
@@ -29,9 +30,8 @@ const RENOVATE_AUTO_PREFIX = 'renovate/auto/'
 const RENOVATE_COMMITTERS = new Set([RENOVATE_LOGIN, 'web-flow'])
 // pulls.listCommits returns at most 250 commits.
 const COMMIT_LIST_LIMIT = 250
-// The compare API returns at most 300 files; past that, the list may be
-// incomplete, so the guard can't prove nothing protected changed.
-const COMPARE_FILE_LIMIT = 300
+// pulls.listFiles returns at most 3,000 files; past that the PR's changes can't all be checked.
+const FILE_LIST_LIMIT = 3000
 
 /** Reads protected-paths.txt into a list of globs. */
 function parsePatterns(text) {
@@ -79,6 +79,45 @@ function changedPaths(files) {
 }
 
 /**
+ * The PR's own protected changes, which is what an approval covers: every
+ * protected file the PR adds, changes, deletes or renames, with its exact
+ * content at the PR's head (the blob SHA). GitHub lists a PR's files against
+ * its base branch, so changes that came in from the base (a branch update)
+ * aren't here: they were reviewed when they merged there.
+ */
+function protectedChanges(files, patterns) {
+  return files
+    .filter((f) => matchProtected(changedPaths([f]), patterns).length > 0)
+    .map((f) => ({ path: f.filename, from: f.previous_filename ?? null, status: f.status, sha: f.sha ?? null }))
+    .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
+}
+
+/** Paths whose protected change differs between the approval and now: new, gone, or different content. */
+function changesSinceApproval(approved, current) {
+  const key = (c) => JSON.stringify([c.path, c.from, c.status, c.sha])
+  const before = new Set(approved.map(key))
+  const after = new Set(current.map(key))
+  const differ = [...approved.filter((c) => !after.has(key(c))), ...current.filter((c) => !before.has(key(c)))]
+  return [...new Set(differ.map((c) => c.path))].sort()
+}
+
+function encodeRecord(record) {
+  return Buffer.from(JSON.stringify(record)).toString('base64')
+}
+
+/** The approval recorded in the guard's own comment, or null. */
+function recordFrom(comment) {
+  const match = comment && RECORD_MARKER.exec(comment.body ?? '')
+  if (!match) return null
+  try {
+    const record = JSON.parse(Buffer.from(match[1], 'base64').toString('utf8'))
+    return typeof record?.sha === 'string' && Array.isArray(record.changes) ? record : null
+  } catch {
+    return null
+  }
+}
+
+/**
  * Decides whether a PR qualifies for the Renovate exception. Pure: no API calls.
  * Every condition must hold; any doubt means the normal approval rules apply.
  *
@@ -116,50 +155,55 @@ function renovateEligibility({ pr, repoFullName, commits, foreignPushSeen }) {
  * - protectedFiles: protected paths changed by the PR as a whole
  * - hasApprovedLabel: whether `verification-approved` is on the PR now
  * - justApproved: this event is the owner adding `verification-approved`
- * - recordedSha: the commit approved earlier, from the guard's comment
- * - protectedSinceApproval: protected paths changed since recordedSha, or
- *   null when that can't be established (force-push, history rewritten,
- *   or too many files to list)
+ * - record: the approval recorded earlier ({ sha, changes }), or null
+ * - currentChanges: the PR's protected changes now (protectedChanges), or
+ *   null when the PR's file list is too long to read in full
  */
-function decide({ protectedFiles, hasApprovedLabel, justApproved, headSha, recordedSha, protectedSinceApproval, renovate }) {
+function decide({ protectedFiles, hasApprovedLabel, justApproved, headSha, record, currentChanges, renovate }) {
   if (protectedFiles.length === 0) {
-    return { status: 'clean', approvedSha: null, removeApproval: false, reason: 'No protected paths changed.' }
+    return { status: 'clean', record: null, removeApproval: false, reason: 'No protected paths changed.' }
   }
   if (renovate?.eligible) {
-    return { status: 'approved', auto: true, approvedSha: null, removeApproval: false, reason: renovate.reason }
+    return { status: 'approved', auto: true, record: null, removeApproval: false, reason: renovate.reason }
+  }
+  if (currentChanges === null) {
+    return {
+      status: 'needs-approval',
+      record: null,
+      removeApproval: hasApprovedLabel,
+      reason: `This PR changes more than ${FILE_LIST_LIMIT} files, so the guard can't check them all. It can't be approved.`,
+    }
   }
   if (justApproved) {
-    return { status: 'approved', approvedSha: headSha, removeApproval: false, reason: `Approved at ${headSha}.` }
+    return { status: 'approved', record: { sha: headSha, changes: currentChanges }, removeApproval: false, reason: `Approved at ${headSha}.` }
   }
   if (!hasApprovedLabel) {
     const why = renovate ? `Renovate exception not applied: ${renovate.reason} ` : ''
-    return { status: 'needs-approval', approvedSha: null, removeApproval: false, reason: `${why}Protected paths changed and no approval is recorded.` }
+    return { status: 'needs-approval', record: null, removeApproval: false, reason: `${why}Protected paths changed and no approval is recorded.` }
   }
-  if (!recordedSha) {
+  if (!record) {
     return {
       status: 'needs-approval',
-      approvedSha: null,
+      record: null,
       removeApproval: true,
-      reason: 'The approval label is present, but the guard has no record of which commit was approved. Add the label again to approve the current commit.',
+      reason: 'The approval label is present, but the guard has no record of what was approved. Add the label again to approve the PR as it is now.',
     }
   }
-  if (protectedSinceApproval === null) {
+  const changed = changesSinceApproval(record.changes, currentChanges)
+  if (changed.length > 0) {
     return {
       status: 'needs-approval',
-      approvedSha: null,
+      record: null,
       removeApproval: true,
-      reason: `The approved commit ${recordedSha} is no longer an ancestor of the branch, or the change since it is too large to check, so the approval was revoked.`,
+      reason: `The PR's protected changes are no longer what was approved at ${record.sha}, so the approval was revoked: ${changed.join(', ')}.`,
     }
   }
-  if (protectedSinceApproval.length > 0) {
-    return {
-      status: 'needs-approval',
-      approvedSha: null,
-      removeApproval: true,
-      reason: `Protected paths changed after the approved commit ${recordedSha}, so the approval was revoked: ${protectedSinceApproval.join(', ')}.`,
-    }
+  return {
+    status: 'approved',
+    record,
+    removeApproval: false,
+    reason: `Approved at ${record.sha}. The PR's protected changes are exactly what was approved (changes that came in from the base branch don't count).`,
   }
-  return { status: 'approved', approvedSha: recordedSha, removeApproval: false, reason: `Approved at ${recordedSha}; no protected paths changed since.` }
 }
 
 /**
@@ -194,33 +238,15 @@ function commentBody({ decision, protectedFiles, headSha, markers = true, foreig
         'Agents must never add this label (see CLAUDE.md).',
     )
   }
-  if (markers && decision.approvedSha) lines.push('', `<!-- verification-guard approved-sha: ${decision.approvedSha} -->`)
+  if (markers && decision.record) lines.push('', `<!-- verification-guard approved: ${encodeRecord(decision.record)} -->`)
   if (markers && foreignPushSeen) lines.push('', FOREIGN_PUSH_MARKER)
   return lines.join('\n')
-}
-
-/** Reads the approved commit recorded in the guard's own comment, if any. */
-function recordedShaFrom(comment) {
-  const match = comment && SHA_MARKER.exec(comment.body ?? '')
-  return match ? match[1] : null
 }
 
 async function findGuardComment(github, owner, repo, issueNumber) {
   const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number: issueNumber, per_page: 100 })
   // Only trust the guard's own comment: written by the Actions bot, with the marker.
   return comments.find((c) => c.user?.login === 'github-actions[bot]' && (c.body ?? '').startsWith(MARKER)) ?? null
-}
-
-async function protectedChangesSince({ github, owner, repo, recordedSha, headSha, patterns }) {
-  try {
-    const { data } = await github.rest.repos.compareCommitsWithBasehead({ owner, repo, basehead: `${recordedSha}...${headSha}` })
-    if (data.status !== 'ahead' && data.status !== 'identical') return null
-    const files = data.files ?? []
-    if (files.length >= COMPARE_FILE_LIMIT) return null
-    return matchProtected(changedPaths(files), patterns)
-  } catch {
-    return null // unknown commit or API failure: fail closed
-  }
 }
 
 async function ensureLabel(github, owner, repo, name, color, description) {
@@ -244,7 +270,8 @@ async function run({ github, context, core, patternsFile }) {
   const hasApprovedLabel = labels.includes(APPROVED_LABEL)
   const justApproved = context.payload.action === 'labeled' && context.payload.label?.name === APPROVED_LABEL
   const comment = await findGuardComment(github, owner, repo, pr.number)
-  const recordedSha = recordedShaFrom(comment)
+  const record = recordFrom(comment)
+  const currentChanges = files.length >= FILE_LIST_LIMIT ? null : protectedChanges(files, patterns)
   // Renovate exception inputs. A push (or reopen) by anyone but Renovate taints
   // the PR for good; the taint lives in the guard's own comment.
   const isRenovatePr = pr.user?.login === RENOVATE_LOGIN
@@ -259,12 +286,7 @@ async function run({ github, context, core, patternsFile }) {
       })
     : null
 
-  const protectedSinceApproval =
-    hasApprovedLabel && recordedSha && !justApproved
-      ? await protectedChangesSince({ github, owner, repo, recordedSha, headSha, patterns })
-      : []
-
-  const decision = decide({ protectedFiles, hasApprovedLabel, justApproved, headSha, recordedSha, protectedSinceApproval, renovate })
+  const decision = decide({ protectedFiles, hasApprovedLabel, justApproved, headSha, record, currentChanges, renovate })
 
   if (protectedFiles.length > 0) {
     await ensureLabel(github, owner, repo, INFRA_LABEL, 'b60205', 'Touches protected verification infrastructure')
@@ -292,4 +314,4 @@ async function run({ github, context, core, patternsFile }) {
   return decision
 }
 
-module.exports = { renovateEligibility, RENOVATE_LOGIN, RENOVATE_AUTO_PREFIX, FOREIGN_PUSH_MARKER, escapeHtml, parsePatterns, globToRegExp, matchProtected, changedPaths, decide, commentBody, recordedShaFrom, run, APPROVED_LABEL, INFRA_LABEL, MARKER }
+module.exports = { renovateEligibility, RENOVATE_LOGIN, RENOVATE_AUTO_PREFIX, FOREIGN_PUSH_MARKER, escapeHtml, parsePatterns, globToRegExp, matchProtected, changedPaths, decide, commentBody, recordFrom, encodeRecord, protectedChanges, changesSinceApproval, run, APPROVED_LABEL, INFRA_LABEL, MARKER }
