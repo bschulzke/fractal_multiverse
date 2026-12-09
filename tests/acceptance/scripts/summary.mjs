@@ -14,7 +14,7 @@ if (!existsSync(file)) {
 
 const report = JSON.parse(readFileSync(file, 'utf8'));
 const rows = [];
-const cell = (s) => s.replace(/\x1b\[[0-9;]*m/g, '').replace(/\|/g, '\|').replace(/\s+/g, ' ').trim().slice(0, 500);
+const cell = (s) => s.replace(/\x1b\[[0-9;]*m/g, '').replace(/\|/g, '\\|').replace(/\s+/g, ' ').trim().slice(0, 500);
 
 function walk(suite, path) {
   for (const spec of suite.specs ?? []) {

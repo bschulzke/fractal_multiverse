@@ -1,9 +1,8 @@
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 
 /** A fresh synthetic address in 198.18.0.0/15 (reserved for testing), so tests don't share per-IP limits. */
 export function newClientIp(): string {
-  const b = randomBytes(3);
-  return `198.${18 + (b[0]! & 1)}.${b[1]}.${1 + (b[2]! % 254)}`;
+  return `198.${randomInt(18, 20)}.${randomInt(0, 256)}.${randomInt(1, 255)}`;
 }
 
 /** A fresh synthetic user email. */
