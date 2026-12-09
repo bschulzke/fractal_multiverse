@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import type { Me } from './api'
+import { computed, onMounted, ref } from 'vue'
+import { listTrees, type Me, type TreeSummary } from './api'
 
 const props = defineProps<{ me: Me | null }>()
 const emit = defineEmits<{ signOut: [] }>()
@@ -12,6 +12,13 @@ const signInMessages: Record<string, string> = {
   cancelled: 'Sign-in was cancelled.',
   failed: 'Sign-in didn’t work. Please try again.',
 }
+const trees = ref<TreeSummary[] | null>(null)
+onMounted(async () => {
+  if (!props.me) return
+  const result = await listTrees()
+  trees.value = result.ok ? result.value : []
+})
+
 const notice = computed(() => {
   const reason = new URLSearchParams(window.location.search).get('signin')
   return reason ? (signInMessages[reason] ?? null) : null
@@ -35,7 +42,23 @@ const notice = computed(() => {
       <p v-if="!props.me.activatedAt">
         Add your Anthropic API key to start mapping alternate timelines.
       </p>
+      <h2>Your trees</h2>
+      <p v-if="trees && trees.length === 0">
+        No trees yet.
+      </p>
+      <ul v-else-if="trees">
+        <li
+          v-for="tree in trees"
+          :key="tree.id"
+        >
+          <a :href="`/trees/${tree.id}`">{{ tree.title }}</a>
+        </li>
+      </ul>
       <p class="actions">
+        <a
+          class="button"
+          href="/trees/new"
+        >New tree</a>
         <a href="/settings/api-key">Anthropic API key settings</a>
         <button
           type="button"

@@ -58,3 +58,110 @@ export async function deleteKey(accountId: string): Promise<boolean> {
   })
   return res.ok
 }
+
+// ---------------------------------------------------------------- trees
+
+export type TimeMode = 'fixed' | 'adaptive'
+export type GenerationMode = 'full' | 'lazy'
+export type Model = 'haiku' | 'sonnet' | 'opus'
+
+export interface TreeSettings {
+  title: string
+  seed: string
+  breadth: number
+  depth: number
+  timeMode: TimeMode
+  timeStep?: number
+  minJump?: number
+  maxJump?: number
+  tone: number
+  generationMode: GenerationMode
+  model: Model
+}
+
+export interface TreeNode {
+  id: string
+  parentId: string | null
+  depth: number
+  title: string
+  summary: string
+  timeLabel: string
+  timeOffset: number
+  divergence: string
+  origin: 'generated' | 'edited' | 'custom'
+  status: string
+  pinned: boolean
+  version: number
+  sortOrder: number
+}
+
+export interface Tree {
+  id: string
+  title: string
+  breadth: number
+  depth: number
+  timeMode: TimeMode
+  timeStep: number
+  minJump: number
+  maxJump: number
+  tone: number
+  generationMode: GenerationMode
+  model: Model
+  createdAt: string
+  updatedAt: string
+  nodes: TreeNode[]
+}
+
+export interface TreeSummary {
+  id: string
+  title: string
+  createdAt: string
+  updatedAt: string
+}
+
+export type Result<T> = { ok: true; value: T } | { ok: false; message: string }
+
+/** The user-facing message of a refused request: the cap's own message, or the problem title. */
+async function refusal(res: Response, fallback: string): Promise<string> {
+  if (res.status === 429) return 'Too many requests. Wait a minute and try again.'
+  if (res.status === 404) return 'That tree or node no longer exists.'
+  try {
+    const body = (await res.json()) as { error?: unknown; title?: unknown }
+    if (typeof body.error === 'string') return body.error
+    if (typeof body.title === 'string') return body.title
+  } catch {
+    // not JSON
+  }
+  return fallback
+}
+
+async function send<T>(method: string, url: string, body: unknown, fallback: string): Promise<Result<T>> {
+  try {
+    const res = await fetch(url, {
+      method,
+      credentials: 'same-origin',
+      ...(body === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
+    })
+    if (!res.ok) return { ok: false, message: await refusal(res, fallback) }
+    return { ok: true, value: (res.status === 204 ? undefined : await res.json()) as T }
+  } catch {
+    return { ok: false, message: fallback }
+  }
+}
+
+export const listTrees = () => send<TreeSummary[]>('GET', '/api/trees', undefined, 'Your trees could not be loaded.')
+export const getTree = (id: string) => send<Tree>('GET', `/api/trees/${encodeURIComponent(id)}`, undefined, 'This tree could not be loaded.')
+export const createTree = (settings: TreeSettings) => send<Tree>('POST', '/api/trees', settings, 'The tree could not be created.')
+export const renameTree = (id: string, title: string) =>
+  send<Tree>('PATCH', `/api/trees/${encodeURIComponent(id)}`, { title }, 'The tree could not be renamed.')
+export const deleteTree = (id: string) => send<void>('DELETE', `/api/trees/${encodeURIComponent(id)}`, undefined, 'The tree could not be deleted.')
+export const exportUrl = (id: string) => `/api/trees/${encodeURIComponent(id)}/export`
+export const addCustomChild = (treeId: string, parentId: string, node: { title: string; summary?: string; timeLabel?: string }) =>
+  send<TreeNode>(
+    'POST',
+    `/api/trees/${encodeURIComponent(treeId)}/nodes/${encodeURIComponent(parentId)}/children`,
+    node,
+    'The node could not be added.',
+  )
+export const deleteNode = (treeId: string, nodeId: string) =>
+  send<void>('DELETE', `/api/trees/${encodeURIComponent(treeId)}/nodes/${encodeURIComponent(nodeId)}`, undefined, 'The node could not be deleted.')

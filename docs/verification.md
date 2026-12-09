@@ -76,7 +76,8 @@ The full list lives in `.github/verification-guard/protected-paths.txt`.
 - adds the `verification-infra` label,
 - posts one sticky comment listing the protected files,
 - fails the `Verification guard` check until the owner adds `verification-approved`,
-- records which commit was approved. If a later commit touches a protected path again, or the branch is force-pushed so the approved commit is no longer in its history, it removes the label and fails again.
+- records what was approved: each protected file the PR changes, and its exact content. If any of that changes later (a file's content is edited, a protected file is added, removed or renamed), it removes the label and fails again. Updating the branch from `master`, a rebase or a force-push doesn't revoke the approval as long as the PR's own protected changes stay identical, because changes that came in from `master` were reviewed when they merged there.
+- fails closed if the PR changes more than 3,000 files, since GitHub won't list them all.
 
 **Renovate exception.** The guard passes a Renovate PR that touches protected paths without the owner's label only when all of these hold:
 

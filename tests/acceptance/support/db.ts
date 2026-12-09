@@ -59,8 +59,9 @@ export function expectedKeyHash(key: string): Buffer {
 }
 
 /**
- * Inserts a tree with a seed node for the user, plus one generation job per
- * given status. Returns the job IDs in the same order.
+ * Inserts a tree with a seed node for the user (raising users.NodeCount by
+ * one), plus one generation job per given status. Returns the job IDs in the
+ * same order.
  */
 export async function seedJobs(userId: string, statuses: string[]): Promise<string[]> {
   const treeId = randomUUID();
@@ -75,6 +76,8 @@ export async function seedJobs(userId: string, statuses: string[]): Promise<stri
      VALUES ($1,$2,NULL,'Fixture seed','A synthetic seed event.','Year 0',0,'','Custom','Ready',false,1,0,now())`,
     [nodeId, treeId],
   );
+  // users.NodeCount always equals the user's node rows (SPEC.md, "Data model").
+  await query(`UPDATE users SET "NodeCount" = "NodeCount" + 1 WHERE "Id" = $1`, [userId]);
   const ids: string[] = [];
   for (const status of statuses) {
     const id = randomUUID();

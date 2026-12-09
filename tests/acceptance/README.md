@@ -71,6 +71,27 @@ Fake endpoints, relative to `PublicUrl` (browser) or `InternalUrl` (app):
 | `DELETE /api/accounts/{accountId}/api-key` | 204; cancels the account's queued generation jobs |
 | `GET /api/test/endpoints` | Testing environment only: every routed endpoint, as `[{ "method": "GET", "route": "/api/health" }, …]` (`"*"` for any method) |
 
+#### Trees and nodes
+
+Enum values in requests and responses are lower case (`fixed`, `lazy`, `sonnet`, `custom`, `ready`); the database stores them as names (`'Fixed'`). Values SPEC.md doesn't set are in `PROPOSED` in `support/trees.ts`.
+
+| Endpoint | Behavior |
+| --- | --- |
+| `POST /api/trees` | Body `{ title, seed, breadth, depth, timeMode, timeStep, minJump, maxJump, tone, generationMode, model }`. `model` is optional (default `sonnet`); `timeStep` is required in fixed mode, `minJump` and `maxJump` in adaptive mode. 201 with the tree (as `GET /api/trees/{treeId}`), whose only node is the seed: `title` is the tree's title, `summary` the seed text, origin `custom`, status `ready`, depth 0. 400 for any invalid setting, with a message; 403 if the account has no key; 409 at the node cap. Generates nothing. |
+| `GET /api/trees` | 200 `[{ id, title, createdAt, updatedAt }]`, the caller's trees only |
+| `GET /api/trees/{treeId}` | 200 `{ id, title, breadth, depth, timeMode, timeStep, minJump, maxJump, tone, generationMode, model, createdAt, updatedAt, nodes }`; each node is `{ id, parentId, depth, title, summary, timeLabel, timeOffset, divergence, origin, status, pinned, version, sortOrder }` |
+| `PATCH /api/trees/{treeId}` | Body `{ title }`. 200 with the tree; changes only the title and `updatedAt`. 400 for an invalid title |
+| `DELETE /api/trees/{treeId}` | 204; removes the tree, its nodes and its jobs, and lowers `NodeCount` to match |
+| `GET /api/trees/{treeId}/export` | 200 `application/json` with `Content-Disposition: attachment; filename=….json`. The tree's settings and every node (`id, parentId, title, summary, timeLabel, timeOffset, divergence, origin, pinned`, …); nothing about the account |
+| `POST /api/trees/{treeId}/nodes/{nodeId}/children` | Body `{ title, summary?, timeLabel?, timeOffset?, divergence? }`. 201 with the new node (origin `custom`, status `ready`, depth = parent's + 1). 400 for invalid fields, or if the parent is already at the tree's depth; 403 if the account has no key; 409 at the node cap. No Claude calls |
+| `DELETE /api/trees/{treeId}/nodes/{nodeId}` | 204; removes the node and its subtree and lowers `NodeCount` by the number removed. 400 for the seed node (delete the tree instead) |
+
+A node addressed through a tree it isn't in, or any tree or node of another account, gets 404.
+
+**Node cap.** 5,000 nodes per user, seed nodes included. An operation that would go over it is refused with 409 and `{ error, requested, remaining }`; the `error` message names both numbers. `users.NodeCount` always equals the user's node rows.
+
+**Rate limit.** 60 authenticated API requests per user per minute, whatever the client IP. Over it: 429 with `Retry-After` (seconds) and a generic message.
+
 Anonymous calls to anything but sign-in, health and the client app get 401. Another user's `{accountId}`, or one that doesn't exist, gets 404. Every endpoint needs an entry in `../security/authorization-matrix.ts`.
 
 Signing in is refused, with a message about the limit, for the 4th new account from one client IP in a day. Returning users aren't counted. The client IP is the address Caddy puts in `X-Forwarded-For`. Client-sent `X-Real-IP`, `Forwarded`, `X-Client-IP`, `CF-Connecting-IP`, `True-Client-IP` and `X-Test-Client-Ip` headers are ignored.
@@ -83,6 +104,8 @@ A sign-in callback works only in the browser that started that sign-in. Opened i
 
 - `/` has "Sign in with Google" and "Sign in with GitHub" links or buttons.
 - `/settings/api-key` shows SPEC.md's explanation ("…we treat it like a password…"), a field labelled "Anthropic API key" and a "Save key" button. After saving, it shows the hint. Every text field, the hint and any visible copy of the user's email are inside a `data-sensitive` element.
+
+- `/trees/new` has fields labelled "Title", "Seed", "Breadth", "Depth", "Tone" and "Time step (years)", selects labelled "Time mode" (Fixed, Adaptive), "Generation mode" (Full, Lazy) and "Model" (Haiku, Sonnet, Opus), and a "Create tree" button. Before anything is generated it shows the projected size as text such as "120 nodes" and "40 Claude calls". Creating a tree opens `/trees/{treeId}`, which shows the seed text.
 
 ### Database
 

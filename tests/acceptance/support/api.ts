@@ -12,6 +12,8 @@ export interface ApiResult {
   json: unknown;
   contentType: string;
   setCookie: string[];
+  /** Response headers, lower-case names. */
+  headers: Record<string, string>;
 }
 
 export class KeyLeakError extends Error {}
@@ -76,7 +78,7 @@ export class ApiClient {
       .headersArray()
       .filter((h) => h.name.toLowerCase() === 'set-cookie')
       .map((h) => h.value);
-    return { status: res.status(), text, json, contentType: headers['content-type'] ?? '', setCookie };
+    return { status: res.status(), text, json, contentType: headers['content-type'] ?? '', setCookie, headers };
   }
 
   me() {
