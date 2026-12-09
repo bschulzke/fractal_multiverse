@@ -104,6 +104,16 @@ jobs:
         run: |
           dotnet tool restore
           dotnet restore FractalMultiverse.slnx
+      - name: No mutants switched off in the code
+        # Stryker honours "// Stryker disable" comments in source files, which
+        # aren't protected paths. Any exclusion belongs in stryker-config.json,
+        # where the guard flags it for the owner.
+        run: |
+          if grep -rniE --include='*.cs' 'stryker[[:space:]]+(disable|restore)' server; then
+            echo "::error::Remove the Stryker comments above. Exclusions go in server/FractalMultiverse.Tests/stryker-config.json, which needs the owner's approval."
+            exit 1
+          fi
+          echo "No Stryker comments in server code."
       - name: Mutation testing (risk modules)
         id: stryker
         working-directory: server/FractalMultiverse.Tests
