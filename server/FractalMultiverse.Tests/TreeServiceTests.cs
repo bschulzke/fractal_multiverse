@@ -153,15 +153,16 @@ public class TreeServiceTests
             var modelParent = new Dictionary<Guid, Guid>();
             for (var i = 1; i <= draws.Count; i++)
             {
-                var p = draws[i - 1] % i;
-                var added = await WithServiceAsync(db, s => s.AddCustomChildAsync(user, tree.Id, ids[Math.Min(p, ids.Count - 1)], Child(), Ct));
+                // Chosen once, before ids grows: the model must record the parent the node was really added under.
+                var parent = ids[Math.Min(draws[i - 1] % i, ids.Count - 1)];
+                var added = await WithServiceAsync(db, s => s.AddCustomChildAsync(user, tree.Id, parent, Child(), Ct));
                 if (added.Outcome == TreeOutcome.TooDeep)
                 {
                     continue; // deeper than the tree allows; the model skips it too
                 }
                 Assert.Equal(TreeOutcome.Ok, added.Outcome);
                 ids.Add(added.Value!.Id);
-                modelParent[added.Value.Id] = ids[Math.Min(p, ids.Count - 1)];
+                modelParent[added.Value.Id] = parent;
             }
             Assert.Equal((ids.Count, ids.Count), await CountsAsync(db, user));
 
