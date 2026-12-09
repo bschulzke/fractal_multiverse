@@ -1,0 +1,12 @@
+/* Evidence masking (docs/verification.md, section 4). Injected into every page the acceptance
+   suite opens, so elements marked data-sensitive are unreadable in screenshots AND videos.
+   Also used by the publishing gate's canary (scripts/gate-canary.mjs). */
+[data-sensitive], [data-sensitive] * {
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+  text-shadow: none !important;
+  caret-color: transparent !important;
+}
+[data-sensitive] { background: #000 !important; border-color: #000 !important; }
+[data-sensitive] img, [data-sensitive] svg, [data-sensitive] canvas, [data-sensitive] video { visibility: hidden !important; }
+input[data-sensitive]::placeholder, textarea[data-sensitive]::placeholder { color: transparent !important; }

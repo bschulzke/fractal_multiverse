@@ -2,6 +2,7 @@
 // "sk-ant-": no response may ever contain a key (SPEC.md, "Handling rules").
 import { request, type APIRequestContext } from '@playwright/test';
 import { APP_URL } from './env.ts';
+import { recordCall } from './evidence.ts';
 
 export type Cookie = Awaited<ReturnType<APIRequestContext['storageState']>>['cookies'][number];
 
@@ -27,6 +28,7 @@ export class ApiClient {
   private constructor(
     private readonly ctx: APIRequestContext,
     readonly ip: string,
+    private readonly sentHeaders: Record<string, string>,
   ) {}
 
   /** A client with the given cookies (none: anonymous), calling from the given client IP. */
@@ -35,13 +37,14 @@ export class ApiClient {
     cookies: Cookie[] = [],
     options: { baseURL?: string; headers?: Record<string, string> } = {},
   ): Promise<ApiClient> {
+    const extraHTTPHeaders = { 'X-Test-Client-Ip': ip, ...options.headers };
     const ctx = await request.newContext({
       baseURL: options.baseURL ?? APP_URL,
       ignoreHTTPSErrors: true,
-      extraHTTPHeaders: { 'X-Test-Client-Ip': ip, ...options.headers },
+      extraHTTPHeaders,
       storageState: { cookies, origins: [] },
     });
-    return new ApiClient(ctx, ip);
+    return new ApiClient(ctx, ip, extraHTTPHeaders);
   }
 
   async call(method: string, path: string, body?: unknown): Promise<ApiResult> {
@@ -53,6 +56,15 @@ export class ApiClient {
     });
     const text = await res.text();
     const headers = res.headers();
+    recordCall({
+      method,
+      url: res.url(),
+      requestHeaders: { ...this.sentHeaders, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
+      requestBody: body,
+      status: res.status(),
+      responseHeaders: headers,
+      responseBody: text,
+    });
     assertNoKeyIn(`${method} ${path}`, text, headers);
     let json: unknown = undefined;
     try {
