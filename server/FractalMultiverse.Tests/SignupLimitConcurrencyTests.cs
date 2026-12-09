@@ -55,6 +55,44 @@ public class SignupLimitConcurrencyTests
         Assert.NotEqual(again[0].SessionId, again[1].SessionId);
     }
 
+    private sealed class MovableClock(DateTimeOffset start) : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = start;
+
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    [Fact]
+    public async Task TheAllowanceComesBackOneDayAfterEachSignupAndNotBefore()
+    {
+        await using var db = await SchemaDatabase.CreateAsync();
+        var ct = TestContext.Current.CancellationToken;
+        var ip = IPAddress.Parse("198.19.1.1");
+        var clock = new MovableClock(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        async Task<SignInOutcome> SignUpAsync(string id)
+        {
+            await using var ctx = db.NewContext();
+            return (await new AccountService(ctx, Hasher, clock).SignInAsync(AuthProvider.GitHub, id, $"{id}@example.test", ip, ct)).Outcome;
+        }
+
+        Assert.Equal(SignInOutcome.SignedIn, await SignUpAsync("day-1"));
+        clock.Now += TimeSpan.FromHours(1);
+        Assert.Equal(SignInOutcome.SignedIn, await SignUpAsync("day-2"));
+        Assert.Equal(SignInOutcome.SignedIn, await SignUpAsync("day-3"));
+        Assert.Equal(SignInOutcome.SignupLimitReached, await SignUpAsync("day-4"));
+
+        // Exactly one day after the first signup, it still counts.
+        clock.Now = new DateTimeOffset(2026, 1, 2, 12, 0, 0, TimeSpan.Zero) - TimeSpan.FromTicks(10);
+        Assert.Equal(SignInOutcome.SignupLimitReached, await SignUpAsync("day-4"));
+        // Just past it, one place opens up (the other two signups are an hour younger).
+        clock.Now = new DateTimeOffset(2026, 1, 2, 12, 0, 1, TimeSpan.Zero);
+        Assert.Equal(SignInOutcome.SignedIn, await SignUpAsync("day-4"));
+        Assert.Equal(SignInOutcome.SignupLimitReached, await SignUpAsync("day-5"));
+        // Expired signups are deleted, not kept: only the three from the last day remain.
+        await using var check = db.NewContext();
+        Assert.Equal(3, await check.Signups.CountAsync(ct));
+    }
+
     [Fact]
     public async Task TheSameIdentitySigningUpAtOnceFromManyAddressesGetsOneAccount()
     {
