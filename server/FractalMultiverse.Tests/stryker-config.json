@@ -6,14 +6,12 @@
     "mutation-level": "Standard",
     "coverage-analysis": "perTest",
     "mutate": [
-      "**/Endpoints/AccountEndpoints.cs",
-      "**/Endpoints/TreeEndpoints.cs",
-      "**/Auth/AccountService.cs",
-      "**/Trees/TreeService.cs",
-      "**/Domain/TreeRules.cs",
-      "**/ApiKeys/ApiKeyService.cs",
-      "**/ApiKeys/KeyedHasher.cs",
-      "**/Logging/KeyRedactor.cs"
+      "**/*.cs",
+      "!**/Program.cs",
+      "!**/Data/AppDbContext.cs",
+      "!**/Domain/Entities.cs",
+      "!**/Endpoints/TestEndpoints.cs",
+      "!**/Migrations/**"
     ],
     "thresholds": { "high": 90, "low": 80, "break": 80 },
     "reporters": ["json", "html", "progress", "cleartext"],

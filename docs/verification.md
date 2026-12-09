@@ -168,18 +168,21 @@ Failure-mode tests inject each fault and assert three things: the user sees a cl
 
 ## 8. Mutation testing
 
-Stryker.NET (the `mutation` job in `ci.yml`, pinned in `server/.config/dotnet-tools.json`) plants one small bug at a time in the server's risk modules and runs the server tests against each. The risk modules are:
+Stryker.NET (the `mutation` job in `ci.yml`, pinned in `server/.config/dotnet-tools.json`) plants one small bug at a time in the server's code and runs the server tests against each. Every server source file is in scope by default, so new code, and logic moved into a new file, is tested automatically. Only setup and wiring are left out, listed in `server/FractalMultiverse.Tests/stryker-config.json`:
 
-- authorization checks: `AccountEndpoints`, `TreeEndpoints` and `AccountService`, which holds sessions and the signup limit;
-- node-limit enforcement: `TreeService` and `TreeRules`;
-- API-key storage: `ApiKeyService`, `KeyedHasher` and `KeyRedactor`.
+- `Program.cs` (service registration, middleware, the per-user rate limit, and mapping the test-only endpoints in the Testing environment);
+- `Data/AppDbContext.cs` and `Domain/Entities.cs` (the database mapping);
+- `Endpoints/TestEndpoints.cs` (served only in the Testing environment);
+- EF migrations.
 
-Regeneration joins the list when it's built. The share of planted bugs the tests catch is the mutation score. Below 80% (the `break` threshold in `server/FractalMultiverse.Tests/stryker-config.json`) the job fails. The evidence page links a mutation report with the score per file and every planted bug the tests missed, with the line it changed. That report passes the publishing gate before it's uploaded.
+The acceptance and security suites cover what's in those files: the rate limit, and that Production serves no test endpoints.
+
+The share of planted bugs the tests catch is the mutation score. Below 80% (the `break` threshold in the same file) the job fails. The evidence page links a mutation report with the score per file and every planted bug the tests missed, with the line it changed. That report passes the publishing gate before it's uploaded.
 
 Limits:
 
 - Exclusions live only in `stryker-config.json`, a protected path. The job fails if any server file contains a `// Stryker disable` comment, since such a comment would switch mutants off without the guard noticing.
-- Only the server's own tests run against the planted bugs. Rebuilding the whole stack for each one would take hours, so the acceptance and security suites aren't part of the score. Code that only they test, such as the per-user API rate limit in `Program.cs`, isn't in the list.
+- Only the server's own tests run against the planted bugs. Rebuilding the whole stack for each one would take hours, so the acceptance and security suites aren't part of the score. Logic that only they test, such as an endpoint's ownership check, has to get server tests as well to count.
 - The client has no risk logic yet, so StrykerJS isn't set up. It's added when the client gets some.
 
 ## 9. Testing the Claude API
