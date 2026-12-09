@@ -4,10 +4,12 @@
 //
 //   public  anyone, signed in or not
 //   user    any signed-in user, acting on their own account only (no IDs in the route)
-//   owner   only the account named by {accountId}; anyone else gets 404, as if it didn't exist
+//   owner   only the account that owns the {accountId}, {treeId} or {nodeId} in the route;
+//           anyone else gets 404, as if it didn't exist
 //
 // Routes are written with parameter names; constraints such as {id:guid} are ignored when matching.
 // "*" as the method means the endpoint accepts any method.
+import { randomUUID } from '../acceptance/support/ids.ts';
 
 export type Access = 'public' | 'user' | 'owner';
 
@@ -36,7 +38,54 @@ export const matrix: MatrixEntry[] = [
     body: ({ validKey }) => ({ key: validKey }),
   },
   { method: 'DELETE', route: '/api/accounts/{accountId}/api-key', access: 'owner', why: "Deletes the account's key" },
+  { method: 'GET', route: '/api/trees', access: 'user', why: "Lists the signed-in user's own trees" },
+  {
+    method: 'POST',
+    route: '/api/trees',
+    access: 'user',
+    why: 'Creates a tree owned by the signed-in user (needs a registered key)',
+    body: () => treeBody(),
+  },
+  { method: 'GET', route: '/api/trees/{treeId}', access: 'owner', why: 'Opens a tree with its nodes' },
+  {
+    method: 'PATCH',
+    route: '/api/trees/{treeId}',
+    access: 'owner',
+    why: 'Renames a tree',
+    body: () => ({ title: 'Renamed by the matrix test' }),
+  },
+  { method: 'DELETE', route: '/api/trees/{treeId}', access: 'owner', why: 'Deletes a tree and all its nodes' },
+  { method: 'GET', route: '/api/trees/{treeId}/export', access: 'owner', why: 'Exports a tree as JSON' },
+  {
+    method: 'POST',
+    route: '/api/trees/{treeId}/nodes/{nodeId}/children',
+    access: 'owner',
+    why: 'Adds a custom child node (needs a registered key)',
+    body: () => ({ title: 'Added by the matrix test' }),
+  },
+  { method: 'DELETE', route: '/api/trees/{treeId}/nodes/{nodeId}', access: 'owner', why: 'Deletes a node and its subtree' },
 ];
+
+/** A valid create-tree body. */
+function treeBody() {
+  return {
+    title: 'Matrix test tree',
+    seed: 'A synthetic seed event.',
+    breadth: 2,
+    depth: 2,
+    timeMode: 'fixed',
+    timeStep: 1,
+    tone: 50,
+    generationMode: 'full',
+    model: 'sonnet',
+  };
+}
+
+export interface RouteIds {
+  accountId: string;
+  treeId: string;
+  nodeId: string;
+}
 
 /** Route shape for matching: parameter names and constraints dropped, leading slash added. */
 export function normalizeRoute(route: string): string {
@@ -48,10 +97,16 @@ export function entryKey(method: string, route: string): string {
   return `${method.toUpperCase()} ${normalizeRoute(route)}`;
 }
 
-/** Fills route parameters: {accountId} with the given account, anything else with a fresh value. */
-export function pathFor(entry: MatrixEntry, accountId: string): string {
+/**
+ * Fills route parameters: {accountId}, {treeId} and {nodeId} with the given IDs
+ * (a string is an account ID), and any of them not given with a fresh UUID.
+ */
+export function pathFor(entry: MatrixEntry, target: string | Partial<RouteIds>): string {
+  const ids = typeof target === 'string' ? { accountId: target } : target;
   return entry.route
-    .replace(/\{accountId[^}]*\}/, accountId)
+    .replace(/\{accountId[^}]*\}/, ids.accountId ?? randomUUID())
+    .replace(/\{treeId[^}]*\}/, ids.treeId ?? randomUUID())
+    .replace(/\{nodeId[^}]*\}/, ids.nodeId ?? randomUUID())
     .replace(/\{provider[^}]*\}/, 'google')
     .replace(/\{\*[^}]*\}/, 'some/client/route');
 }
