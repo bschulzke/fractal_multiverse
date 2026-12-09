@@ -63,9 +63,9 @@
       allowedVersions: '/^17(\\.|-|$)/',
     },
     {
-      description: "The app's Node.js moves as one: the client build, CI's client and acceptance jobs, the test fakes. Long-term-support (even) majors only. Matched by depName: CI's node-version is read as the actions/node-versions package.",
+      description: "The app's Node.js moves as one: the client build, CI's client and acceptance jobs, the test fakes, and the live smoke test (which runs the fake's shape rules against the real API). Long-term-support (even) majors only. Matched by depName: CI's node-version is read as the actions/node-versions package.",
       matchDepNames: ['node'],
-      matchFileNames: ['Dockerfile', '.github/workflows/ci.yml', 'tests/acceptance/compose.test.yml'],
+      matchFileNames: ['Dockerfile', '.github/workflows/ci.yml', 'tests/acceptance/compose.test.yml', '.github/workflows/live-smoke.yml'],
       allowedVersions: '/^\\d*[02468](\\.|-|$)/',
       groupName: 'Node.js',
     },

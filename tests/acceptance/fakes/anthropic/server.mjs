@@ -138,7 +138,7 @@ export function createFakeAnthropic({ fixturesDir, log = console.log } = {}) {
     const step = script ? (script.queue.length > 0 ? script.queue.shift() : script.otherwise) : null;
     if (!step) {
       entry.problems = ['no response was scripted for this request'];
-      log(`fake Anthropic: no response scripted for a /v1/messages request (key …${apiKey.slice(-6)})`);
+      log('fake Anthropic: a /v1/messages request arrived with no response scripted for its key');
       return apiError(res, 500, 'api_error', 'Test setup: no response scripted for this request (POST /__control/messages)');
     }
     entry.answer = step.disconnect ? 'disconnect' : step.status;
