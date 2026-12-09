@@ -126,3 +126,57 @@ jobs:
       - name: Stop the stack
         if: always()
         run: docker compose down --volumes
+
+  # Black-box acceptance and security tests (docs/verification.md, sections 1
+  # and 5) against the whole stack, with the fake sign-in provider and fake
+  # Anthropic API from tests/acceptance/compose.test.yml. Results are pass/fail
+  # only (job summary): no screenshots, videos or traces are uploaded until the
+  # evidence page's publishing gate exists.
+  acceptance:
+    name: acceptance
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      # Every `docker compose` command in this job uses the test overlay.
+      COMPOSE_PROJECT_NAME: fm-acceptance
+      COMPOSE_FILE: docker-compose.yml:tests/acceptance/compose.test.yml
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tests/acceptance/package-lock.json
+      - name: Start the stack with the test overlay
+        run: |
+          # Throwaway values for this job only; never reused.
+          printf 'POSTGRES_PASSWORD=%s\nSITE_ADDRESS=localhost\nAPI_KEY_HMAC_SECRET=%s\n' \
+            "$(openssl rand -hex 24)" "$(openssl rand -hex 32)" > .env
+          docker compose up --build --detach --wait --wait-timeout 300
+      - name: Install test dependencies
+        working-directory: tests/acceptance
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Type check the tests
+        working-directory: tests/acceptance
+        run: npm run typecheck
+      - name: Run acceptance and security tests
+        working-directory: tests/acceptance
+        run: npx playwright test
+      - name: Results (pass/fail only)
+        if: ${{ !cancelled() }}
+        working-directory: tests/acceptance
+        run: node scripts/summary.mjs
+      - name: Show the stack's state and app logs (on failure)
+        if: failure()
+        run: |
+          docker compose ps --all
+          docker compose logs --no-color --tail 200 app fake-oauth fake-anthropic
+      - name: Stop the stack
+        if: always()
+        run: docker compose down --volumes

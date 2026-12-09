@@ -1,0 +1,10 @@
+# Test-only copy of the repo's Caddyfile. The one difference: the client IP the
+# app sees comes from the X-Test-Client-Ip request header. Each test sends its
+# own synthetic address, so per-IP limits can be tested, and tests don't share
+# one IP's signup allowance. Never deployed.
+{$SITE_ADDRESS} {
+	encode gzip
+	reverse_proxy app:8080 {
+		header_up X-Forwarded-For {http.request.header.X-Test-Client-Ip}
+	}
+}

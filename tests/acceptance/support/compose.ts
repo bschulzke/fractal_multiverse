@@ -1,0 +1,79 @@
+// Runs docker compose against the stack under test, for the tests that check
+// the app's process (startup refusal) and its logs.
+import { execFile, spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { promisify } from 'node:util';
+import { COMPOSE_FILES, COMPOSE_PROJECT, REPO_ROOT } from './env.ts';
+
+const exec = promisify(execFile);
+
+function composeArgs(files: string[]): string[] {
+  return ['compose', '-p', COMPOSE_PROJECT, '--project-directory', REPO_ROOT, ...files.flatMap((f) => ['-f', f])];
+}
+
+/** The app container's log output since the given time. */
+export async function appLogsSince(since: Date): Promise<string> {
+  const { stdout, stderr } = await exec('docker', [...composeArgs(COMPOSE_FILES), 'logs', '--no-color', '--since', since.toISOString(), 'app'], {
+    maxBuffer: 256 * 1024 * 1024,
+  });
+  return stdout + stderr;
+}
+
+export interface StartupResult {
+  /** The process exited on its own within the time allowed. */
+  exited: boolean;
+  exitCode: number | null;
+  /** GET /api/health answered 200 inside the container. */
+  healthy: boolean;
+  output: string;
+}
+
+const HEALTH_PROBE =
+  "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /api/health HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && head -n 1 <&3 | grep -q ' 200 '";
+
+/**
+ * Starts a one-off app container from the production compose file only (no
+ * test overlay), with the given environment, on the running stack's network
+ * and database. Returns as soon as it exits or serves /api/health, or after
+ * the timeout; the container is always removed.
+ */
+export async function startProductionApp(env: Record<string, string>, timeoutMs = 90_000): Promise<StartupResult> {
+  const name = `fm-startup-check-${randomBytes(4).toString('hex')}`;
+  const envArgs = Object.entries(env).flatMap(([k, v]) => ['-e', `${k}=${v}`]);
+  const child = spawn('docker', [...composeArgs([COMPOSE_FILES[0]!]), 'run', '--rm', '--no-deps', '-T', '--name', name, ...envArgs, 'app'], {
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let output = '';
+  child.stdout.on('data', (d: Buffer) => (output += d.toString()));
+  child.stderr.on('data', (d: Buffer) => (output += d.toString()));
+  let exitCode: number | null = null;
+  let exited = false;
+  const done = new Promise<void>((resolve) =>
+    child.on('exit', (code) => {
+      exited = true;
+      exitCode = code;
+      resolve();
+    }),
+  );
+
+  let healthy = false;
+  const deadline = Date.now() + timeoutMs;
+  while (!exited && Date.now() < deadline) {
+    await Promise.race([done, new Promise((r) => setTimeout(r, 2_000))]);
+    if (exited) break;
+    try {
+      await exec('docker', ['exec', name, 'bash', '-c', HEALTH_PROBE], { timeout: 10_000 });
+      healthy = true;
+      break;
+    } catch {
+      // not up yet
+    }
+  }
+
+  const exitedOnItsOwn = exited;
+  if (!exited) {
+    await exec('docker', ['rm', '-f', name]).catch(() => undefined);
+    await Promise.race([done, new Promise((r) => setTimeout(r, 15_000))]);
+  }
+  return { exited: exitedOnItsOwn, exitCode: exitedOnItsOwn ? exitCode : null, healthy, output };
+}
