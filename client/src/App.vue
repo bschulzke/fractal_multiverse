@@ -2,10 +2,13 @@
 import { onMounted, ref } from 'vue'
 import ApiKeyPage from './ApiKeyPage.vue'
 import HomePage from './HomePage.vue'
+import NewTreePage from './NewTreePage.vue'
+import TreePage from './TreePage.vue'
 import { getMe, signOut, type Me } from './api'
 
-// Two pages so far, so the path is read directly rather than through a router.
+// A handful of pages, so the path is read directly rather than through a router.
 const path = window.location.pathname.replace(/\/+$/, '') || '/'
+const treeId = /^\/trees\/([0-9a-f-]{36})$/i.exec(path)?.[1] ?? null
 
 const me = ref<Me | null>(null)
 const loaded = ref(false)
@@ -39,6 +42,26 @@ async function onSignOut() {
       />
       <p v-else>
         <a href="/">Sign in</a> to manage your Anthropic API key.
+      </p>
+    </template>
+
+    <template v-else-if="path === '/trees/new'">
+      <NewTreePage
+        v-if="me"
+        :me="me"
+      />
+      <p v-else>
+        <a href="/">Sign in</a> to create a tree.
+      </p>
+    </template>
+
+    <template v-else-if="treeId">
+      <TreePage
+        v-if="me"
+        :tree-id="treeId"
+      />
+      <p v-else>
+        <a href="/">Sign in</a> to see your trees.
       </p>
     </template>
 
@@ -109,6 +132,46 @@ button:disabled {
 }
 .key-form label {
   display: block;
+}
+.tree-form {
+  display: grid;
+  gap: 12px;
+  margin: 16px 0;
+}
+.tree-form label,
+.actions label {
+  display: grid;
+  gap: 4px;
+}
+.tree-form .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.tree-form input,
+.tree-form textarea,
+.tree-form select,
+.actions input {
+  font: inherit;
+  padding: 8px;
+}
+.preview strong {
+  color: #6fd3c4;
+}
+.hint {
+  color: #b8b2d9;
+}
+.nodes {
+  list-style: none;
+  padding: 0;
+}
+.nodes li {
+  border-left: 2px solid #3a3170;
+  padding: 4px 0 4px 12px;
+  margin: 8px 0;
+}
+.nodes p {
+  margin: 4px 0;
 }
 .key-form input {
   font: inherit;

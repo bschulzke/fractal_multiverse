@@ -5,6 +5,7 @@ using FractalMultiverse.Api.Configuration;
 using FractalMultiverse.Api.Data;
 using FractalMultiverse.Api.Endpoints;
 using FractalMultiverse.Api.Logging;
+using FractalMultiverse.Api.Trees;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
@@ -61,6 +62,7 @@ builder.Services.AddHttpClient<IAnthropicKeyValidator, AnthropicKeyValidator>(ht
 });
 builder.Services.AddScoped<ApiKeyService>();
 builder.Services.AddScoped<AccountService>();
+builder.Services.AddScoped<TreeService>();
 builder.Services.AddAppAuthentication(builder.Configuration, builder.Environment);
 builder.Services.AddAuthorization();
 
@@ -68,6 +70,19 @@ builder.Services.AddAuthorization();
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = async (context, ct) =>
+    {
+        // Tell the client when to try again, in whole seconds (at least 1).
+        if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+        {
+            context.HttpContext.Response.Headers.RetryAfter =
+                Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds)).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+        context.HttpContext.Response.ContentType = "application/problem+json";
+        await context.HttpContext.Response.WriteAsJsonAsync(
+            new { title = "Too many requests. Wait a minute and try again.", status = StatusCodes.Status429TooManyRequests },
+            ct);
+    };
     options.AddPolicy("api", context => RateLimitPartition.GetFixedWindowLimiter(
         AppClaims.UserIdOf(context.User) is { } userId
             ? $"user:{userId}"
@@ -101,6 +116,7 @@ api.MapGet("/health", async (AppDbContext db, CancellationToken ct) =>
         : Results.Problem("Database unavailable", statusCode: StatusCodes.Status503ServiceUnavailable));
 
 api.MapAccountEndpoints();
+api.MapTreeEndpoints();
 
 if (app.Environment.IsEnvironment("Testing"))
 {
