@@ -10,6 +10,9 @@
   $schema: 'https://docs.renovatebot.com/renovate-schema.json',
   extends: ['config:recommended', 'docker:pinDigests'],
   timezone: 'America/Los_Angeles',
+  // config:recommended skips tests/ folders; ours hold real pins (the
+  // acceptance suite's packages, the fakes' images), so read everything.
+  ignorePaths: ['**/node_modules/**'],
 
   // Cooldown: a hijacked release is usually caught within days, so nothing
   // newer than 7 days is proposed. `strict` holds the PR back until then.
@@ -49,16 +52,29 @@
       allowedVersions: '/^10\\./',
     },
     {
+      description: 'The .NET SDK that CI installs (setup-dotnet) stays on 10 too.',
+      matchDatasources: ['dotnet-version'],
+      allowedVersions: '/^10\\./',
+    },
+    {
       description: 'Postgres stays on 17: a major upgrade needs a data migration.',
       matchDatasources: ['docker'],
       matchPackageNames: ['postgres'],
       allowedVersions: '/^17(\\.|-|$)/',
     },
     {
-      description: 'Node: long-term-support (even-numbered) majors only, in the Dockerfile and CI together.',
-      matchPackageNames: ['node'],
+      description: "The app's Node.js moves as one: the client build, CI's client and acceptance jobs, the test fakes. Long-term-support (even) majors only. Matched by depName: CI's node-version is read as the actions/node-versions package.",
+      matchDepNames: ['node'],
+      matchFileNames: ['Dockerfile', '.github/workflows/ci.yml', 'tests/acceptance/compose.test.yml'],
       allowedVersions: '/^\\d*[02468](\\.|-|$)/',
       groupName: 'Node.js',
+    },
+    {
+      description: 'The Node.js that runs CI tooling (the dependency policy check) moves on its own. Long-term-support majors only.',
+      matchDepNames: ['node'],
+      matchFileNames: ['.github/workflows/checks.yml', '.github/dependency-policy/package.json'],
+      allowedVersions: '/^\\d*[02468](\\.|-|$)/',
+      groupName: 'Node.js (CI tooling)',
     },
   ],
 

@@ -80,6 +80,33 @@ jobs:
         # no Docker Compose rules of its own; KICS covers those.
         run: pipx run "checkov==$CHECKOV_VERSION" --skip-download --compact --file Dockerfile --file docker-compose.yml --file compose.dev.yml
 
+  dependency-policy:
+    name: Dependency policy
+    # docs/verification.md, section 2: every dependency is classified, every
+    # family's rules hold on this commit, and Renovate tracks every pin.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: .github/dependency-policy
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: .github/dependency-policy/package-lock.json
+      - run: npm ci
+      - name: Unit tests
+        run: npm test
+      - name: Check every dependency against the policy
+        if: ${{ !cancelled() }}
+        run: npm run check
+
   secrets:
     name: Secret detection
     runs-on: ubuntu-latest
