@@ -178,6 +178,7 @@ Regeneration joins the list when it's built. The share of planted bugs the tests
 
 Limits:
 
+- Exclusions live only in `stryker-config.json`, a protected path. The job fails if any server file contains a `// Stryker disable` comment, since such a comment would switch mutants off without the guard noticing.
 - Only the server's own tests run against the planted bugs. Rebuilding the whole stack for each one would take hours, so the acceptance and security suites aren't part of the score. Code that only they test, such as the per-user API rate limit in `Program.cs`, isn't in the list.
 - The client has no risk logic yet, so StrykerJS isn't set up. It's added when the client gets some.
 
