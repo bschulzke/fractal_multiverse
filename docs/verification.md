@@ -40,6 +40,7 @@ All checks run on every pull request and on pushes to `master`. Every check list
 | Dependency vulnerabilities (whole tree) | `npm audit`, `dotnet list package --vulnerable --include-transitive` | Active (.NET runs in the `server` job, and NuGet audit also fails the build) |
 | License and dependency policy | `actions/dependency-review-action` license allowlist | Active |
 | CI configuration security | actionlint and zizmor on every workflow | Active |
+| Dependency policy | `.github/dependency-policy/`: Renovate's own extract of every dependency, checked against `policy.mjs` | Active |
 | Infrastructure configuration security | hadolint (Dockerfiles), KICS (compose files; fails at low severity and above), checkov (Dockerfile rules, and secrets in the Dockerfile and compose files; checkov has no compose rules of its own) | Active (in the `CI configuration security` job) |
 | Production stack starts | `docker compose up --wait` on the real `docker-compose.yml` (hardening included), then `/api/health` through Caddy | Active (in the `docker` job) |
 | Type checking, compiler warnings | Frontend: `vue-tsc --noEmit` in strict mode, ESLint with `--max-warnings 0`. Backend: `dotnet build -warnaserror` with nullable reference types and `AnalysisLevel` `latest-recommended`, set in `Directory.Build.props` | Active |
@@ -50,6 +51,12 @@ All checks run on every pull request and on pushes to `master`. Every check list
 Every third-party GitHub Action is pinned to a full commit SHA, every Docker image to a digest, and every CI tool to an exact version.
 
 **Keeping pins current.** Renovate (`.github/renovate.json5`) proposes updates for all of them, plus the app's npm, NuGet and Docker dependencies. Nothing newer than 7 days is proposed, so a hijacked release has time to be caught. Patch, minor, digest and pin updates merge on their own once every required check passes. Majors always wait for the owner. .NET stays on 10, Postgres on 17 and Node on even-numbered (long-term-support) majors until the owner moves them deliberately.
+
+**The dependency policy check** (`.github/dependency-policy/`) is the second line behind Renovate's config. On every pull request it runs Renovate's own extract (the same Renovate version as the hosted app) and checks three things:
+
+- **Every dependency belongs to a family** in `policy.mjs`. A dependency no family claims, such as a new kind of tool version in a workflow, fails until someone decides its rules. The list is closed, like the authorization matrix (section 5).
+- **Every family's rules hold on the commit itself**, whoever opened the pull request. Every .NET piece matches the projects' target framework. The app's Node.js versions share one even (long-term-support) major. Postgres versions match. Every action is pinned to a commit SHA. If Renovate's config misses something, Renovate's own pull request fails here.
+- **Renovate tracks every pin.** A separate scan of the repo's files finds every manifest, digest, action SHA, `*-version` input and pinned `*_VERSION`/`*_IMAGE` variable, and fails on any Renovate doesn't account for. Renovate can't keep current what it never reads.
 
 ## 3. Protected verification infrastructure
 
