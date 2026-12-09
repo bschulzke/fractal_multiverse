@@ -117,6 +117,8 @@ api.MapGet("/health", async (AppDbContext db, CancellationToken ct) =>
 
 api.MapAccountEndpoints();
 api.MapTreeEndpoints();
+// CANARY (reverted next): an endpoint with no authorization-matrix entry.
+api.MapGet("/canary-unlisted", () => Results.Ok(new { canary = true }));
 
 if (app.Environment.IsEnvironment("Testing"))
 {
