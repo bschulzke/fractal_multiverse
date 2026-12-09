@@ -21,7 +21,7 @@
 //   digest                    pinned to a digest, not just a tag
 
 /** Files whose Node.js version is the app's: the client build, CI's client and acceptance jobs, the test fakes. */
-export const APP_NODE_FILES = ['Dockerfile', '.github/workflows/ci.yml', 'tests/acceptance/compose.test.yml'];
+export const APP_NODE_FILES = ['Dockerfile', '.github/workflows/ci.yml', 'tests/acceptance/compose.test.yml', '.github/workflows/live-smoke.yml'];
 /** Files whose Node.js version only runs CI tooling (this check), so it moves on its own. */
 export const TOOLING_NODE_FILES = ['.github/workflows/checks.yml', '.github/dependency-policy/package.json'];
 
