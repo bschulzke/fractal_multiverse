@@ -167,7 +167,8 @@ jobs:
         run: npm run typecheck
       - name: Run acceptance and security tests
         working-directory: tests/acceptance
-        run: npx playwright test
+        # Browser tests first, then the production-startup tests (see playwright.config.ts).
+        run: node scripts/run-all.mjs
       - name: Results (pass/fail only)
         if: ${{ !cancelled() }}
         working-directory: tests/acceptance

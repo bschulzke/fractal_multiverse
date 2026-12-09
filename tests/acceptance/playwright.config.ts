@@ -16,7 +16,16 @@ export default defineConfig({
   workers: 4,
   retries: 0,
   forbidOnly: true,
-  reporter: [['list'], ['json', { outputFile: 'results/results.json' }]],
+  reporter: [['list'], ['json', { outputFile: process.env.RESULTS_FILE ?? 'results/results.json' }]],
+  // Two passes, run one after the other by scripts/run-all.mjs. The
+  // production-startup tests start and remove app containers; on a Linux
+  // runner that changes the host's network interfaces, and Chromium aborts
+  // navigations in flight with net::ERR_NETWORK_CHANGED. So no browser test
+  // runs while they do.
+  projects: [
+    { name: 'stack', testIgnore: ['**/production-safety.spec.ts'] },
+    { name: 'production-startup', testMatch: ['security/production-safety.spec.ts'] },
+  ],
   use: {
     baseURL: APP_URL,
     // Caddy serves localhost with its own internal CA.
