@@ -6,7 +6,7 @@ Everything here is a protected path: an implementer session must not change it.
 
 ## Run locally
 
-Needs Docker and Node 22. Ports 80, 443, 9100, 9200 and 55432 must be free.
+Needs Docker and Node 22. Ports 80, 443, 8443, 9100, 9200 and 55432 must be free.
 
 ```sh
 # .env at the repo root needs POSTGRES_PASSWORD, SITE_ADDRESS=localhost and
@@ -21,14 +21,19 @@ npx playwright test
 docker compose -p fm-acceptance -f docker-compose.yml -f tests/acceptance/compose.test.yml down --volumes
 ```
 
+Start from a fresh stack (`down --volumes`, then `up`) before rerunning. The client-IP spoofing test signs up 3 accounts through `caddy-production`, and they all come from your machine's one address. On a stack that still remembers them, that address has already used its signup allowance.
+
 ## What the stack provides
 
 `compose.test.yml` adds two fakes, which never leave this folder:
 
-- **`fakes/oauth`**: a fake Google (OIDC) and GitHub (OAuth 2.0) provider. Its login page signs in any `@example.test` email you type, with a stable provider user ID per email. Its **Cancel** button returns `error=access_denied`. It checks the client ID, client secret, `redirect_uri` (must start with `https://localhost/`) and PKCE, and each code works once.
+- **`fakes/oauth`**: a fake Google (OIDC) and GitHub (OAuth 2.0) provider. Its login page signs in any `@example.test` email you type, with a stable provider user ID per email. Its **Cancel** button returns `error=access_denied`. It checks the client ID, client secret, `redirect_uri` (must start with `https://localhost/` or `https://localhost:8443/`) and PKCE, and each code works once. It passes `state` back untouched: checking it is the app's job.
 - **`fakes/anthropic`**: a fake Anthropic API. `GET /v1/models` requires `anthropic-version` and answers 200 only for keys the tests register through its control endpoint. Every other key gets the real API's 401. A key registered as `server-error` gets a 500 whose body contains the key.
 
-`Caddyfile.test` is the production Caddyfile, except that the client IP the app sees comes from the `X-Test-Client-Ip` header. Each test uses its own synthetic address (198.18.0.0/15), so per-IP limits are testable and tests don't share one.
+There are two entry points to the same app:
+
+- **`https://localhost`** (the `caddy` service) uses `Caddyfile.test`. That's the production Caddyfile, except that the client IP the app sees comes from the `X-Test-Client-Ip` header. Each test uses its own synthetic address (198.18.0.0/15), so per-IP limits are testable and tests don't share one.
+- **`https://localhost:8443`** (`caddy-production`) uses the repo's production `Caddyfile` unchanged. Only the client-IP spoofing test uses it. All its requests come from the Docker host's one real address. Caddy replaces `X-Forwarded-For` with that address, but it passes headers such as `X-Real-IP` and `Forwarded` through, so the app must not trust them.
 
 ## Contract the app must meet
 
@@ -68,7 +73,11 @@ Fake endpoints, relative to `PublicUrl` (browser) or `InternalUrl` (app):
 
 Anonymous calls to anything but sign-in, health and the client app get 401. Another user's `{accountId}`, or one that doesn't exist, gets 404. Every endpoint needs an entry in `../security/authorization-matrix.ts`.
 
-Signing in is refused, with a message about the limit, for the 4th new account from one client IP in a day. Returning users aren't counted.
+Signing in is refused, with a message about the limit, for the 4th new account from one client IP in a day. Returning users aren't counted. The client IP is the address Caddy puts in `X-Forwarded-For`. Client-sent `X-Real-IP`, `Forwarded`, `X-Client-IP`, `CF-Connecting-IP`, `True-Client-IP` and `X-Test-Client-Ip` headers are ignored.
+
+A sign-in callback works only in the browser that started that sign-in. Opened in another browser, it signs no one in and creates no account. The app checks this before redeeming the code: the same callback must still work afterwards in the browser that started it.
+
+`GET /api/test/endpoints` must not list endpoints in Production. Serving the client's page there is fine.
 
 ### Pages
 

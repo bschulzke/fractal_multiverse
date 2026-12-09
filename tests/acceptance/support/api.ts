@@ -30,11 +30,15 @@ export class ApiClient {
   ) {}
 
   /** A client with the given cookies (none: anonymous), calling from the given client IP. */
-  static async create(ip: string, cookies: Cookie[] = []): Promise<ApiClient> {
+  static async create(
+    ip: string,
+    cookies: Cookie[] = [],
+    options: { baseURL?: string; headers?: Record<string, string> } = {},
+  ): Promise<ApiClient> {
     const ctx = await request.newContext({
-      baseURL: APP_URL,
+      baseURL: options.baseURL ?? APP_URL,
       ignoreHTTPSErrors: true,
-      extraHTTPHeaders: { 'X-Test-Client-Ip': ip },
+      extraHTTPHeaders: { 'X-Test-Client-Ip': ip, ...options.headers },
       storageState: { cookies, origins: [] },
     });
     return new ApiClient(ctx, ip);

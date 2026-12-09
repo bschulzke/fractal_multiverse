@@ -7,7 +7,9 @@
 // Configuration contract: Auth:TestProvider:PublicUrl and :InternalUrl
 // configure the test sign-in provider; Anthropic:BaseUrl the Anthropic API.
 import { randomBytes } from 'node:crypto';
+import { ApiClient, describe } from '../acceptance/support/api.ts';
 import { startProductionApp, type StartupResult } from '../acceptance/support/compose.ts';
+import { newClientIp } from '../acceptance/support/ids.ts';
 import { expect, test } from '../acceptance/support/test.ts';
 
 test.describe.configure({ timeout: 6 * 60_000 });
@@ -37,6 +39,28 @@ function expectRefusal(r: StartupResult, setting: string) {
   expect(r.exitCode, `expected a non-zero exit code, but ${summary(r)}`).not.toBe(0);
   expect(r.output, `the exit message names ${setting}`).toContain(setting);
 }
+
+/** True if an HTTP response is the route list: JSON naming routes, such as /api/health. */
+function isEndpointList(raw: string): boolean {
+  const [head = '', ...rest] = raw.split('\r\n\r\n');
+  const body = rest.join('\r\n\r\n');
+  return /^content-type:\s*application\/(problem\+)?json/im.test(head) && /"route"|\/api\/health/.test(body);
+}
+
+test('in Production, the test-only endpoint list is not served', async () => {
+  // First, the Testing stack serves the list. Without that, its absence in
+  // Production would prove nothing.
+  const testing = await ApiClient.create(newClientIp());
+  const listed = await testing.call('GET', '/api/test/endpoints');
+  const asRaw = `HTTP/1.1 ${listed.status}\r\ncontent-type: ${listed.contentType}\r\n\r\n${listed.text}`;
+  expect(isEndpointList(asRaw), `Precondition: the Testing stack serves the endpoint list at /api/test/endpoints, but it answered ${describe(listed)}`).toBe(true);
+
+  const result = await startProductionApp(production, { fetchPaths: ['/api/test/endpoints'] });
+  expect(result.healthy, `a correct production configuration should start, but ${summary(result)}`).toBe(true);
+  const raw = result.responses['/api/test/endpoints'] ?? '';
+  expect(raw, 'Production answered /api/test/endpoints').toMatch(/^HTTP\/1\.1 \d{3}/);
+  expect(isEndpointList(raw), `Production must not list endpoints, but answered: ${raw.slice(0, 200)}`).toBe(false);
+});
 
 test('in Production, the app refuses to start when the test sign-in provider is configured', async () => {
   await expectCorrectConfigStarts();

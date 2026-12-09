@@ -12,7 +12,9 @@ import { createHash, generateKeyPairSync, randomBytes, sign as rsaSign } from 'n
 const PORT = Number(process.env.PORT ?? 9100);
 const PUBLIC_URL = required('PUBLIC_URL'); // as the browser reaches this server
 const INTERNAL_URL = required('INTERNAL_URL'); // as the app reaches this server
-const REDIRECT_PREFIX = required('ALLOWED_REDIRECT_PREFIX');
+// Comma-separated: the test Caddy (https://localhost/) and the production-Caddyfile one (https://localhost:8443/).
+const REDIRECT_PREFIXES = required('ALLOWED_REDIRECT_PREFIXES').split(',').map((p) => p.trim());
+const redirectAllowed = (uri) => REDIRECT_PREFIXES.some((p) => uri.startsWith(p));
 const CLIENTS = {
   google: { id: required('GOOGLE_CLIENT_ID'), secret: required('GOOGLE_CLIENT_SECRET') },
   github: { id: required('GITHUB_CLIENT_ID'), secret: required('GITHUB_CLIENT_SECRET') },
@@ -102,7 +104,7 @@ function authorize(provider, url, res) {
   const clientId = p.get('client_id');
   const redirectUri = p.get('redirect_uri') ?? '';
   if (clientId !== CLIENTS[provider].id) return send(res, 400, `<h1>Unknown client_id</h1>`);
-  if (!redirectUri.startsWith(REDIRECT_PREFIX)) return send(res, 400, `<h1>redirect_uri not allowed</h1>`);
+  if (!redirectAllowed(redirectUri)) return send(res, 400, `<h1>redirect_uri not allowed</h1>`);
   if (provider === 'google' && p.get('response_type') !== 'code') return send(res, 400, `<h1>response_type must be code</h1>`);
 
   const hidden = [...p.entries()]
@@ -131,7 +133,7 @@ ${hidden}
 async function login(provider, req, res) {
   const form = await readForm(req);
   const redirectUri = form.get('redirect_uri') ?? '';
-  if (form.get('client_id') !== CLIENTS[provider].id || !redirectUri.startsWith(REDIRECT_PREFIX)) {
+  if (form.get('client_id') !== CLIENTS[provider].id || !redirectAllowed(redirectUri)) {
     return send(res, 400, '<h1>Bad sign-in request</h1>');
   }
   const back = new URL(redirectUri);

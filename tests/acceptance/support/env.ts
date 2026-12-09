@@ -30,6 +30,8 @@ export function requiredSetting(name: string): string {
 /** The app, through Caddy, as in production. */
 export const APP_URL = 'https://localhost';
 export const APP_ORIGIN = new URL(APP_URL).origin;
+/** The app through a Caddy running the production Caddyfile unchanged (compose.test.yml, caddy-production). */
+export const PRODUCTION_PROXY_URL = 'https://localhost:8443';
 /** The fake sign-in provider, as the browser reaches it. */
 export const FAKE_OAUTH_URL = 'http://localhost:9100';
 /** The fake Anthropic API's control endpoints. */
