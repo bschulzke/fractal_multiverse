@@ -81,3 +81,27 @@ public sealed class GatedValidator(Gate gate) : IAnthropicKeyValidator
         return KeyCheck.Valid;
     }
 }
+
+/// <summary>An Anthropic API stand-in that accepts every key once the test releases it.</summary>
+public sealed class HeldValidator : IAnthropicKeyValidator
+{
+    private readonly TaskCompletionSource _release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private int _waiting;
+
+    public int Waiting => Volatile.Read(ref _waiting);
+
+    public void Release() => _release.TrySetResult();
+
+    public async Task<KeyCheck> CheckAsync(string key, CancellationToken ct)
+    {
+        Interlocked.Increment(ref _waiting);
+        await _release.Task.WaitAsync(TimeSpan.FromSeconds(30), ct);
+        return KeyCheck.Valid;
+    }
+}
+
+/// <summary>An Anthropic API stand-in that accepts every key at once.</summary>
+public sealed class AcceptingValidator : IAnthropicKeyValidator
+{
+    public Task<KeyCheck> CheckAsync(string key, CancellationToken ct) => Task.FromResult(KeyCheck.Valid);
+}

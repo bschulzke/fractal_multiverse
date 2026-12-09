@@ -4,7 +4,6 @@ using FractalMultiverse.Api.ApiKeys;
 using FractalMultiverse.Api.Data;
 using FractalMultiverse.Api.Domain;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 
 namespace FractalMultiverse.Api.Auth;
 
@@ -36,7 +35,7 @@ public sealed class AccountService(AppDbContext db, KeyedHasher hasher, TimeProv
             {
                 userId = await CreateUserAsync(provider, providerUserId, email, clientIp, ct);
             }
-            catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+            catch (Exception ex) when (PostgresErrors.IsUniqueViolation(ex))
             {
                 // The same identity signed up at the same moment from somewhere else: use that account.
                 db.ChangeTracker.Clear();
@@ -81,8 +80,8 @@ public sealed class AccountService(AppDbContext db, KeyedHasher hasher, TimeProv
         var lockKey = BinaryPrimitives.ReadInt64BigEndian(ipHash);
         await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock({lockKey})", ct);
 
-        await db.Signups.Where(s => s.CreatedAt <= now - SignupWindow).ExecuteDeleteAsync(ct);
-        var recent = await db.Signups.CountAsync(s => s.IpHash == ipHash, ct);
+        var since = now - SignupWindow;
+        var recent = await db.Signups.CountAsync(s => s.IpHash == ipHash && s.CreatedAt > since, ct);
         if (recent >= Limits.SignupsPerIpPerDay)
         {
             return null;
@@ -100,6 +99,11 @@ public sealed class AccountService(AppDbContext db, KeyedHasher hasher, TimeProv
         db.Signups.Add(new Signup { Id = Guid.NewGuid(), IpHash = ipHash, CreatedAt = now });
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
+
+        // Signups older than the window no longer count; delete them. SKIP LOCKED: concurrent
+        // signups never wait on each other here, so this can't deadlock with them.
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"""DELETE FROM signups WHERE "Id" IN (SELECT "Id" FROM signups WHERE "CreatedAt" <= {since} FOR UPDATE SKIP LOCKED)""", ct);
         return user.Id;
     }
 }
