@@ -1,11 +1,35 @@
 using System.Threading.RateLimiting;
+using FractalMultiverse.Api.ApiKeys;
+using FractalMultiverse.Api.Auth;
+using FractalMultiverse.Api.Configuration;
 using FractalMultiverse.Api.Data;
+using FractalMultiverse.Api.Endpoints;
+using FractalMultiverse.Api.Logging;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Console;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Settings that must never reach a real deployment stop the app before it starts.
+var startupErrors = StartupChecks.Validate(builder.Configuration, builder.Environment);
+if (startupErrors.Count > 0)
+{
+    foreach (var error in startupErrors)
+    {
+        await Console.Error.WriteLineAsync($"Refusing to start: {error}");
+    }
+    return 1;
+}
+
+// One log output, and every line of it passes the sk-ant- filter (SPEC.md, "Handling rules").
+builder.Logging.ClearProviders();
+builder.Logging.AddConsole(options => options.FormatterName = RedactingConsoleFormatter.FormatterName)
+    .AddConsoleFormatter<RedactingConsoleFormatter, ConsoleFormatterOptions>();
+
+builder.Services.AddProblemDetails();
+builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
 
@@ -16,7 +40,8 @@ builder.Services.AddDataProtection()
     .SetApplicationName("FractalMultiverse")
     .PersistKeysToFileSystem(new DirectoryInfo(keyPath));
 
-// The app is only reachable through Caddy, which sets X-Forwarded-For.
+// The app is only reachable through Caddy, which sets X-Forwarded-For to the client's address.
+// No other client-IP header is read.
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
@@ -24,12 +49,29 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
     options.KnownIPNetworks.Clear();
 });
 
-// 60 API requests per minute, per signed-in user or per client IP.
+// Without ApiKeys:HmacSecret the app still starts, but sign-in and key registration answer 503.
+builder.Services.AddSingleton(new KeyedHasher(builder.Configuration["ApiKeys:HmacSecret"]));
+var anthropicBaseUrl = builder.Configuration["Anthropic:BaseUrl"] is { Length: > 0 } configuredUrl
+    ? configuredUrl
+    : StartupChecks.AnthropicProductionUrl;
+builder.Services.AddHttpClient<IAnthropicKeyValidator, AnthropicKeyValidator>(http =>
+{
+    http.BaseAddress = new Uri(anthropicBaseUrl.TrimEnd('/') + "/");
+    http.Timeout = TimeSpan.FromSeconds(15);
+});
+builder.Services.AddScoped<ApiKeyService>();
+builder.Services.AddScoped<AccountService>();
+builder.Services.AddAppAuthentication(builder.Configuration, builder.Environment);
+builder.Services.AddAuthorization();
+
+// 60 API requests per minute, per signed-in user or, for anonymous calls, per client IP.
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     options.AddPolicy("api", context => RateLimitPartition.GetFixedWindowLimiter(
-        context.User.Identity?.Name ?? context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        AppClaims.UserIdOf(context.User) is { } userId
+            ? $"user:{userId}"
+            : $"ip:{context.Connection.RemoteIpAddress?.ToString() ?? "unknown"}",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 60, Window = TimeSpan.FromMinutes(1) }));
 });
 
@@ -42,9 +84,14 @@ if (app.Configuration.GetValue<bool>("Database:EnsureCreated"))
 }
 
 app.UseForwardedHeaders();
-app.UseRateLimiter();
+// Unexpected errors get a generic problem response: no stack trace, query or key.
+app.UseExceptionHandler();
 app.UseDefaultFiles();
 app.UseStaticFiles();
+app.UseRouting();
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseRateLimiter();
 
 var api = app.MapGroup("/api").RequireRateLimiting("api");
 
@@ -53,7 +100,27 @@ api.MapGet("/health", async (AppDbContext db, CancellationToken ct) =>
         ? Results.Ok(new { status = "ok" })
         : Results.Problem("Database unavailable", statusCode: StatusCodes.Status503ServiceUnavailable));
 
-// The Vue app handles every other route.
-app.MapFallbackToFile("index.html");
+api.MapAccountEndpoints();
 
-app.Run();
+if (app.Environment.IsEnvironment("Testing"))
+{
+    api.MapTestEndpoints();
+}
+
+// The Vue app handles every other route. Routed for any method, as the authorization matrix
+// documents it; only GET and HEAD get the page.
+app.MapFallback((HttpContext http, IWebHostEnvironment env) =>
+{
+    if (!HttpMethods.IsGet(http.Request.Method) && !HttpMethods.IsHead(http.Request.Method))
+    {
+        http.Response.Headers.Allow = "GET, HEAD";
+        return Results.StatusCode(StatusCodes.Status405MethodNotAllowed);
+    }
+    var page = env.WebRootFileProvider.GetFileInfo("index.html");
+    return page.Exists
+        ? Results.Stream(page.CreateReadStream(), "text/html; charset=utf-8")
+        : Results.NotFound();
+});
+
+await app.RunAsync();
+return 0;

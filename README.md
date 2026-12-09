@@ -38,8 +38,26 @@ cd client && npm run type-check && npm run lint && npm run build
 ## Run with Docker Compose
 
 ```sh
-cp .env.example .env   # then set POSTGRES_PASSWORD and SITE_ADDRESS
+cp .env.example .env   # then fill it in (see below)
 docker compose up -d --build
 ```
+
+### Configuration
+
+Set these in `.env`. `.env.example` lists them; never commit real values.
+
+| `.env` variable | App setting | What it's for |
+| --- | --- | --- |
+| `POSTGRES_PASSWORD` | `ConnectionStrings:Default` | Database password |
+| `SITE_ADDRESS` | (Caddy) | Domain name, or `localhost` |
+| `API_KEY_HMAC_SECRET` | `ApiKeys:HmacSecret` | Secret for the keyed hash (HMAC-SHA256) that fingerprints each Anthropic API key and each signup's client IP. At least 32 characters (`openssl rand -hex 32`). Keep it stable: changing it makes stored fingerprints unmatchable. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | `Auth:Google:ClientId`, `Auth:Google:ClientSecret` | Google OAuth client. Redirect URI: `https://<SITE_ADDRESS>/signin-google` |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | `Auth:GitHub:ClientId`, `Auth:GitHub:ClientSecret` | GitHub OAuth app. Callback URL: `https://<SITE_ADDRESS>/signin-github` |
+
+The app starts without the HMAC secret or OAuth clients, but sign-in with an unconfigured provider answers 404, and sign-in and key registration answer 503 without the secret.
+
+Outside the `Testing` and `Development` environments, the app refuses to start if any `Auth:TestProvider` setting is present, or if `Anthropic:BaseUrl` is anything but `https://api.anthropic.com`. Those settings exist only for the acceptance tests' fake sign-in provider and fake Anthropic API.
+
+API keys are encrypted with ASP.NET Data Protection. Its key ring is on the `keys` volume, outside the database; back it up separately, because without it the stored keys can't be decrypted.
 
 The schema is created on startup with `EnsureCreated`. Move to EF Core migrations before the schema first changes on a deployed database.

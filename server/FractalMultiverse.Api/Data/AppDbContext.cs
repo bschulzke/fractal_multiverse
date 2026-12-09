@@ -10,6 +10,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Tree> Trees => Set<Tree>();
     public DbSet<Node> Nodes => Set<Node>();
     public DbSet<GenerationJob> GenerationJobs => Set<GenerationJob>();
+    public DbSet<Session> Sessions => Set<Session>();
+    public DbSet<Signup> Signups => Set<Signup>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -71,6 +73,20 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                 .HasForeignKey(x => x.TreeId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne<Node>().WithMany()
                 .HasForeignKey(x => x.ParentNodeId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Session>(e =>
+        {
+            e.ToTable("sessions");
+            e.HasOne<User>().WithMany()
+                .HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Signup>(e =>
+        {
+            e.ToTable("signups");
+            e.Property(x => x.IpHash).HasMaxLength(32);
+            e.HasIndex(x => new { x.IpHash, x.CreatedAt });
         });
     }
 }

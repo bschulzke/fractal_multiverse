@@ -1,0 +1,119 @@
+using FractalMultiverse.Api.Data;
+using FractalMultiverse.Api.Domain;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+
+namespace FractalMultiverse.Api.ApiKeys;
+
+public enum KeyRegistrationOutcome
+{
+    Registered,
+    /// <summary>Not shaped like an Anthropic key; the Anthropic API wasn't asked.</summary>
+    Malformed,
+    /// <summary>The Anthropic API refused the key.</summary>
+    Rejected,
+    /// <summary>Another account holds this key.</summary>
+    Conflict,
+    /// <summary>The Anthropic API failed, so the key couldn't be checked.</summary>
+    Unavailable,
+}
+
+public sealed record KeyRegistration(KeyRegistrationOutcome Outcome, string? Hint = null, DateTimeOffset? ValidatedAt = null);
+
+/// <summary>
+/// Registers, replaces and deletes a user's Anthropic API key (SPEC.md, "Registering a key").
+/// Each key belongs to at most one account: the unique index on api_keys."KeyHash" enforces it,
+/// including when two accounts register the same key at the same moment.
+/// </summary>
+public sealed class ApiKeyService(
+    AppDbContext db,
+    KeyedHasher hasher,
+    IAnthropicKeyValidator validator,
+    IDataProtectionProvider dataProtection,
+    TimeProvider clock)
+{
+    public const string ProtectorPurpose = "FractalMultiverse.ApiKeys.v1";
+    public const int MaxKeyLength = 256;
+    private const string KeyPrefix = "sk-ant-";
+
+    private readonly IDataProtector _protector = dataProtection.CreateProtector(ProtectorPurpose);
+
+    /// <summary>Anthropic keys are "sk-ant-" then letters, digits, '-' and '_'.</summary>
+    public static bool IsWellFormed(string key) =>
+        key.Length > KeyPrefix.Length + 4
+        && key.Length <= MaxKeyLength
+        && key.StartsWith(KeyPrefix, StringComparison.Ordinal)
+        && key.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
+
+    public async Task<KeyRegistration> RegisterAsync(Guid userId, string key, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        if (!IsWellFormed(key))
+        {
+            return new(KeyRegistrationOutcome.Malformed);
+        }
+
+        var hash = hasher.HashApiKey(key);
+        // Cheap early answer; the unique index below is what actually guarantees one account per key.
+        if (await db.ApiKeys.AnyAsync(k => k.KeyHash == hash && k.UserId != userId, ct))
+        {
+            return new(KeyRegistrationOutcome.Conflict);
+        }
+
+        switch (await validator.CheckAsync(key, ct))
+        {
+            case KeyCheck.Rejected:
+                return new(KeyRegistrationOutcome.Rejected);
+            case KeyCheck.Unavailable:
+                return new(KeyRegistrationOutcome.Unavailable);
+        }
+
+        var hint = key[^4..];
+        var encrypted = _protector.Protect(key);
+        var now = clock.GetUtcNow();
+
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        // One registration per account at a time, so an account's own concurrent requests
+        // never collide on the api_keys primary key and get mistaken for another account's key.
+        await db.Database.ExecuteSqlInterpolatedAsync($"""SELECT 1 FROM users WHERE "Id" = {userId} FOR UPDATE""", ct);
+        var user = await db.Users.SingleAsync(u => u.Id == userId, ct);
+        var row = await db.ApiKeys.SingleOrDefaultAsync(k => k.UserId == userId, ct);
+        if (row is null)
+        {
+            row = new ApiKey { UserId = userId };
+            db.ApiKeys.Add(row);
+        }
+        // Replacing overwrites the old hash and ciphertext in place: no copy of either is kept.
+        row.KeyHash = hash;
+        row.EncryptedKey = encrypted;
+        row.KeyHint = hint;
+        row.ValidatedAt = now;
+        user.ActivatedAt ??= now;
+
+        try
+        {
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            await tx.RollbackAsync(ct);
+            db.ChangeTracker.Clear();
+            return new(KeyRegistrationOutcome.Conflict);
+        }
+
+        return new(KeyRegistrationOutcome.Registered, hint, now);
+    }
+
+    /// <summary>Deletes the key, if any, and cancels the user's queued generation jobs, in one transaction.</summary>
+    public async Task DeleteAsync(Guid userId, CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await db.ApiKeys.Where(k => k.UserId == userId).ExecuteDeleteAsync(ct);
+        await db.GenerationJobs
+            .Where(j => j.Status == JobStatus.Queued && db.Trees.Any(t => t.Id == j.TreeId && t.UserId == userId))
+            .ExecuteUpdateAsync(s => s.SetProperty(j => j.Status, JobStatus.Cancelled), ct);
+        await tx.CommitAsync(ct);
+    }
+}

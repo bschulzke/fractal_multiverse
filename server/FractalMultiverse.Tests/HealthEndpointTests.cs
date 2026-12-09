@@ -31,7 +31,7 @@ public class HealthEndpointTests
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             Assert.Equal("""{"status":"ok"}""", await response.Content.ReadAsStringAsync(ct));
             Assert.Equal(
-                ["api_keys", "generation_jobs", "nodes", "trees", "users"],
+                ["api_keys", "generation_jobs", "nodes", "sessions", "signups", "trees", "users"],
                 await db.ListTablesAsync());
         }
         finally
