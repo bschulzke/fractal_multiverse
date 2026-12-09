@@ -10,7 +10,9 @@ rmSync(new URL('../results/', import.meta.url), { recursive: true, force: true }
 
 let failed = false;
 for (const project of ['stack', 'production-startup']) {
-  const run = spawnSync('npx', ['playwright', 'test', `--project=${project}`, '--pass-with-no-tests', ...process.argv.slice(2)], {
+  // Each pass gets its own output folder: Playwright empties the folder at the
+  // start of a run, which would delete the first pass's evidence.
+  const run = spawnSync('npx', ['playwright', 'test', `--project=${project}`, `--output=results/output-${project}`, '--pass-with-no-tests', ...process.argv.slice(2)], {
     stdio: 'inherit',
     env: { ...process.env, RESULTS_FILE: `results/${project}.json` },
   });

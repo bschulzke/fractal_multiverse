@@ -89,21 +89,24 @@ The full list lives in `.github/verification-guard/protected-paths.txt`.
 
 ## 4. Evidence page and sensitive data
 
-CI builds one evidence page per PR, readable on a phone, containing:
+CI builds one evidence page per PR from the acceptance run, and publishes it to GitHub Pages at `https://bschulzke.github.io/fractal_multiverse/pr-<number>/`. A comment on the PR links it, and the page is removed when the PR closes. It contains:
 
-- every acceptance sentence with its test's pass/fail result,
-- screenshots and short Playwright videos of each user flow,
-- API request/response transcripts,
-- database rows before and after each acceptance step,
-- mutation scores for the risk modules, and links to every CI check.
+- every acceptance test with its pass/fail result and, for failures, the first lines of the error,
+- a video and final screenshots of every browser page each test opened,
+- a transcript of every API call each test made,
+- the commit, and a link to the CI run with every check.
+
+Still to come: database rows before and after each acceptance step, and mutation scores (section 8).
 
 This repo is public, so **everything published must be safe to publish**. These protections apply, in order:
 
 1. **Synthetic data only.** Evidence runs use seeded fixture accounts (`@example.test` emails), fixture API keys in a recognizable fake format (`sk-ant-FIXTURE-…`) and recorded Claude responses. The evidence job has no access to real secrets. The live smoke test (section 9) runs in a separate GitHub environment and produces no screenshots or transcripts.
-2. **Masking.** UI elements that can show sensitive values (API keys, emails, session details) carry `data-sensitive`, and Playwright masks them in every screenshot and video. A test fails if any key, password or email field lacks the attribute.
-3. **Transcript redaction.** Transcripts keep only allowlisted headers (no `Authorization`, `x-api-key` or `Cookie`), and bodies pass through a redactor.
-4. **Publishing gate.** Before anything is uploaded, the gate scans all evidence: OCR text from every screenshot and sampled video frames, plus all transcripts. It uses gitleaks plus custom rules: any `sk-ant-` string that isn't a fixture key, JWTs, emails outside `example.test`, and database connection strings. Any hit fails CI and nothing is published.
-5. **The gate is tested.** A canary test plants a realistic fake key in a screenshot and a transcript, and the gate must block both.
+2. **Masking.** UI elements that can show sensitive values (API keys, emails, session details) carry `data-sensitive`. Every page the suite opens gets `tests/acceptance/support/mask.css` injected (`mask.js`) as soon as the document exists, which blacks those elements out. Because it is CSS in the page, it covers videos as well as screenshots. A test fails if any key, password or email field lacks the attribute.
+3. **Transcript redaction.** Transcripts keep only allowlisted headers (never `Authorization`, `x-api-key`, `Cookie` or `Set-Cookie`), and every `sk-ant-` string in a URL or body is redacted, fixtures included (`support/evidence.ts`).
+4. **Publishing gate** (`tools/evidence/gate.mjs`). Before anything is uploaded, the gate scans every file the page would publish: text files directly, and screenshots and one frame per second of every video through OCR. It fails on any Anthropic key that isn't a fixture or redacted, a PEM private key or an AWS key ID (also in OCR text, tolerating OCR's stray spaces and dashes); JWTs, GitHub tokens, database connection strings with a password, and emails outside `example.test` (exact text only, so OCR noise can't block publishing); this run's real secrets from `.env` (the database password and HMAC secret), anywhere; and any file type it can't read. Any finding fails CI, and nothing is uploaded or published.
+5. **The gate tests itself on every run.** Before scanning, it must pass a self-test on a canary (`tests/acceptance/scripts/gate-canary.mjs`): a freshly generated, realistic fake key, served to the browser the way the app's pages are and masked exactly as in the tests. The gate must catch the visible key in a screenshot, a video and a transcript, and catch a planted copy of a run secret. OCR must read the visible key (a control) and must read nothing of a second key inside a `data-sensitive` element. If any part fails, nothing is published.
+
+Publishing runs in its own job (`Publish evidence`), which never runs the app's code. It rebuilds the `gh-pages` branch as a single commit each time, so evidence doesn't pile up in history.
 
 ## 5. Authorization (OWASP ASVS 5.0.0)
 
