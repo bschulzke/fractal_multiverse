@@ -51,7 +51,7 @@ async function expectPreview(page: Page, nodes: number, calls: number, what: str
   await expect(page.getByText(new RegExp(`\\b${fmt(calls)} Claude calls?\\b`, 'i')).first(), `${what}: "${calls} Claude calls"`).toBeVisible();
 }
 
-test('before anything is generated, the new-tree page shows the projected node and Claude call counts (3 × 4: 120 nodes, 40 calls)', async ({
+test('before anything is generated, the new-tree page shows the projected node and Claude call counts (3 × 4: 120 nodes, 40 calls)', { tag: '@ui' }, async ({
   browser,
 }) => {
   const s = await signIn(browser);
@@ -87,7 +87,7 @@ test('before anything is generated, the new-tree page shows the projected node a
   expect(calls, 'no Claude calls').toEqual([]);
 });
 
-test('a tree created from the new-tree page opens with its seed, and is stored with the chosen settings', async ({ browser }) => {
+test('a tree created from the new-tree page opens with its seed, and is stored with the chosen settings', { tag: '@ui' }, async ({ browser }) => {
   const s = await signIn(browser);
   expect((await s.api.putKey(s.id, await newValidKey())).status, 'registering a key').toBe(200);
   const { page } = s.visitor;
