@@ -16,6 +16,7 @@ public static class Limits
     public const int Divergence = 200;
     public const int TimeLabel = 60;
     public const int NodesPerUser = 5000;
+    public const int SignupsPerIpPerDay = 3;
 }
 
 public class User
@@ -100,5 +101,25 @@ public class GenerationJob
     public JobStatus Status { get; set; }
     public int Attempts { get; set; }
     public string? Error { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
+/// <summary>A signed-in browser session. Signing out deletes the row, so a copied cookie stops working.</summary>
+public class Session
+{
+    public Guid Id { get; set; }
+    public Guid UserId { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset ExpiresAt { get; set; }
+}
+
+/// <summary>
+/// One new account, for the per-IP signup limit. Holds a keyed hash of the client IP, never the IP itself,
+/// and rows older than a day are deleted as new ones are added.
+/// </summary>
+public class Signup
+{
+    public Guid Id { get; set; }
+    public byte[] IpHash { get; set; } = [];
     public DateTimeOffset CreatedAt { get; set; }
 }

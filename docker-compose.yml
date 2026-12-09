@@ -23,6 +23,13 @@ services:
     environment:
       ConnectionStrings__Default: Host=db;Database=fractal_multiverse;Username=fractal;Password=${POSTGRES_PASSWORD}
       Database__EnsureCreated: "true"
+      # Secrets come from .env (see .env.example). Left empty, the app still starts, but
+      # sign-in with that provider, or key registration, is unavailable.
+      ApiKeys__HmacSecret: ${API_KEY_HMAC_SECRET:-}
+      Auth__Google__ClientId: ${GOOGLE_CLIENT_ID:-}
+      Auth__Google__ClientSecret: ${GOOGLE_CLIENT_SECRET:-}
+      Auth__GitHub__ClientId: ${GITHUB_CLIENT_ID:-}
+      Auth__GitHub__ClientSecret: ${GITHUB_CLIENT_SECRET:-}
     volumes:
       - keys:/keys
     depends_on:
