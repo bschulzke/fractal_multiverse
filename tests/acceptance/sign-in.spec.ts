@@ -7,7 +7,7 @@ import { newEmail } from './support/ids.ts';
 import { newVisitor, signIn, startSignIn, type Provider } from './support/session.ts';
 import { expect, test } from './support/test.ts';
 
-test('the home page offers sign-in with Google and with GitHub', async ({ browser }) => {
+test('the home page offers sign-in with Google and with GitHub', { tag: '@ui' }, async ({ browser }) => {
   const { page } = await newVisitor(browser);
   await page.goto('/');
   const google = page.getByRole('link', { name: /sign in with google/i }).or(page.getByRole('button', { name: /sign in with google/i }));
@@ -19,7 +19,7 @@ test('the home page offers sign-in with Google and with GitHub', async ({ browse
 });
 
 for (const provider of ['google', 'github'] as const satisfies readonly Provider[]) {
-  test(`signing in with ${provider} for the first time creates exactly one account`, async ({ browser }) => {
+  test(`signing in with ${provider} for the first time creates exactly one account`, { tag: '@ui' }, async ({ browser }) => {
     const email = newEmail(`first-${provider}`);
     const session = await signIn(browser, { provider, email });
 
@@ -46,7 +46,7 @@ test('signing in again with the same provider account reuses the existing accoun
   expect(await usersWithEmail(email)).toHaveLength(1);
 });
 
-test('cancelling at the provider leaves the visitor signed out and creates no account', async ({ browser }) => {
+test('cancelling at the provider leaves the visitor signed out and creates no account', { tag: '@ui' }, async ({ browser }) => {
   const email = newEmail('cancelled');
   const visitor = await newVisitor(browser);
   await startSignIn(visitor.page, 'google');

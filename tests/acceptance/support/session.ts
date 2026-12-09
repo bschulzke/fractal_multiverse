@@ -3,7 +3,7 @@
 import { test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { ApiClient, describe, type Cookie } from './api.ts';
 import { APP_URL, FAKE_OAUTH_URL } from './env.ts';
-import { trackContext } from './evidence.ts';
+import { capturesVisuals, trackContext } from './evidence.ts';
 import { newClientIp, newEmail } from './ids.ts';
 
 export type Provider = 'google' | 'github';
@@ -44,8 +44,8 @@ export async function newVisitor(browser: Browser, options: string | VisitorOpti
     ignoreHTTPSErrors: true,
     extraHTTPHeaders: headers,
     viewport: { width: 1280, height: 720 },
-    // Evidence: a video of every page (support/evidence.ts attaches it after the test).
-    recordVideo: { dir: test.info().outputPath('videos'), size: { width: 1280, height: 720 } },
+    // Evidence: a video of every page of a @ui test (support/evidence.ts attaches it after the test).
+    ...(capturesVisuals(test.info()) ? { recordVideo: { dir: test.info().outputPath('videos'), size: { width: 1280, height: 720 } } } : {}),
   });
   await trackContext(context);
   return { context, page: await context.newPage(), ip, appUrl, headers };

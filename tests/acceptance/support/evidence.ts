@@ -1,7 +1,9 @@
-// Evidence capture (docs/verification.md, section 4). For every test, the
-// evidence page gets a video and final screenshots of every browser page the
-// test opened, and a transcript of every API call it made. Nothing here is
-// published directly: tools/evidence/gate.mjs scans it all first.
+// Evidence capture (docs/verification.md, section 4). Every test gets a
+// transcript of every API call it made. Tests tagged @ui (a result someone
+// should look at) also get a video and final screenshots of every browser page
+// they opened; other tests use the browser only to get somewhere, so pictures
+// of them show nothing. Nothing here is published directly:
+// tools/evidence/gate.mjs scans it all first.
 //
 // Masking: every browser context gets support/mask.css injected into every
 // page, so elements marked data-sensitive are unreadable in screenshots and
@@ -14,6 +16,31 @@ import type { BrowserContext, TestInfo } from '@playwright/test';
 export const MASK_CSS = readFileSync(new URL('./mask.css', import.meta.url), 'utf8');
 /** The page script that applies MASK_CSS (support/mask.js), ready for addInitScript. */
 export const MASK_SCRIPT = `${readFileSync(new URL('./mask.js', import.meta.url), 'utf8')}\n__evidenceMask(${JSON.stringify(MASK_CSS)});`;
+
+/** The tag that turns on screenshots and video: `test('…', { tag: UI_TAG }, …)`. */
+export const UI_TAG = '@ui';
+
+/** Whether this test's browser pages are recorded (it's tagged @ui). */
+export function capturesVisuals(testInfo: TestInfo): boolean {
+  return testInfo.tags.includes(UI_TAG);
+}
+
+/**
+ * A short label for a page in an attachment name: just the path, never the
+ * query (sign-in URLs carry long OAuth parameters that made file names too
+ * long for the file system).
+ */
+export function pageLabel(url: string): string {
+  let path: string;
+  try {
+    const u = new URL(url);
+    path = u.protocol === 'about:' ? url : u.pathname;
+  } catch {
+    path = 'unknown page';
+  }
+  path = redact(path);
+  return path.length > 60 ? `${path.slice(0, 60)}…` : path;
+}
 
 const REQUEST_HEADERS = new Set(['content-type', 'accept', 'x-test-client-ip', 'x-forwarded-for', 'x-real-ip', 'forwarded']);
 const RESPONSE_HEADERS = new Set(['content-type', 'content-length', 'location', 'cache-control', 'retry-after']);
@@ -84,8 +111,9 @@ export function startTest(): void {
 }
 
 /**
- * After a test: final screenshot of every open page, then close every context
- * (which finishes its videos), then attach screenshots, videos and the transcript.
+ * After a test: close every context (finishing its videos) and attach the
+ * transcript. For a @ui test, first take a final screenshot of every open page,
+ * and attach the screenshots and videos.
  * Never fails the test: evidence problems are reported in the test's output.
  */
 export async function finishTest(testInfo: TestInfo): Promise<void> {
@@ -93,15 +121,16 @@ export async function finishTest(testInfo: TestInfo): Promise<void> {
   const calls = transcript;
   contexts = [];
   transcript = [];
+  const visuals = capturesVisuals(testInfo);
   let n = 0;
   for (const context of owned) {
     const numbered = context.pages().map((page) => ({ page, n: ++n }));
     for (const { page, n: i } of numbered) {
       try {
-        if (!page.isClosed()) {
+        if (visuals && !page.isClosed()) {
           const path = testInfo.outputPath(`screen-${i}.png`);
           await page.screenshot({ path, fullPage: true, timeout: 10_000 });
-          await testInfo.attach(`screenshot ${i}: ${redact(page.url())}`, { path, contentType: 'image/png' });
+          await testInfo.attach(`screenshot ${i}: ${pageLabel(page.url())}`, { path, contentType: 'image/png' });
         }
       } catch (e) {
         console.warn(`evidence: no screenshot of page ${i}: ${(e as Error).message}`);
@@ -114,7 +143,7 @@ export async function finishTest(testInfo: TestInfo): Promise<void> {
     }
     for (const { page, n: i } of numbered) {
       try {
-        const path = await page.video()?.path();
+        const path = visuals ? await page.video()?.path() : undefined;
         if (path) await testInfo.attach(`video ${i}`, { path, contentType: 'video/webm' });
       } catch (e) {
         console.warn(`evidence: no video of page ${i}: ${(e as Error).message}`);
