@@ -50,6 +50,29 @@ services:
       # Same as the production Caddyfile, plus a test-only client IP header.
       - ./tests/acceptance/Caddyfile.test:/etc/caddy/Caddyfile:ro
 
+  # A second entry point running the PRODUCTION Caddyfile unchanged, so the
+  # client-IP tests see exactly what production would. Only the spoofing test
+  # uses it, so the one real address it sees has a signup allowance of its own.
+  caddy-production:
+    image: caddy:2@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
+    environment:
+      SITE_ADDRESS: localhost:8443
+    ports:
+      - "127.0.0.1:8443:8443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_production_data:/data
+      - caddy_production_config:/config
+    depends_on:
+      - app
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:2019/config/"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
   fake-oauth:
     image: node:22-alpine@sha256:4e5e4d771c83a7427bf92fa7706b43a3bb0e0374ff2583319a4af2e46e05e694
     command: ["node", "/fake/server.mjs"]
@@ -58,7 +81,7 @@ services:
       PORT: "9100"
       PUBLIC_URL: http://localhost:9100
       INTERNAL_URL: http://fake-oauth:9100
-      ALLOWED_REDIRECT_PREFIX: https://localhost/
+      ALLOWED_REDIRECT_PREFIXES: https://localhost/,https://localhost:8443/
       GOOGLE_CLIENT_ID: fixture-google-client-id
       GOOGLE_CLIENT_SECRET: fixture-google-client-secret
       GITHUB_CLIENT_ID: fixture-github-client-id
@@ -88,3 +111,7 @@ services:
       interval: 2s
       timeout: 5s
       retries: 30
+
+volumes:
+  caddy_production_data:
+  caddy_production_config:

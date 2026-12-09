@@ -26,6 +26,8 @@ export interface StartupResult {
   /** GET /api/health answered 200 inside the container. */
   healthy: boolean;
   output: string;
+  /** Raw HTTP responses (status line, headers and body) to the paths asked for, fetched once healthy. */
+  responses: Record<string, string>;
 }
 
 const HEALTH_PROBE =
@@ -37,7 +39,11 @@ const HEALTH_PROBE =
  * and database. Returns as soon as it exits or serves /api/health, or after
  * the timeout; the container is always removed.
  */
-export async function startProductionApp(env: Record<string, string>, timeoutMs = 90_000): Promise<StartupResult> {
+export async function startProductionApp(
+  env: Record<string, string>,
+  options: { timeoutMs?: number; fetchPaths?: string[] } = {},
+): Promise<StartupResult> {
+  const { timeoutMs = 90_000, fetchPaths = [] } = options;
   const name = `fm-startup-check-${randomBytes(4).toString('hex')}`;
   const envArgs = Object.entries(env).flatMap(([k, v]) => ['-e', `${k}=${v}`]);
   const child = spawn('docker', [...composeArgs([COMPOSE_FILES[0]!]), 'run', '--rm', '--no-deps', '-T', '--name', name, ...envArgs, 'app'], {
@@ -70,10 +76,19 @@ export async function startProductionApp(env: Record<string, string>, timeoutMs 
     }
   }
 
+  const responses: Record<string, string> = {};
+  if (healthy) {
+    for (const path of fetchPaths) {
+      const script = `exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET ${path} HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && cat <&3`;
+      const { stdout } = await exec('docker', ['exec', name, 'bash', '-c', script], { timeout: 15_000, maxBuffer: 16 * 1024 * 1024 });
+      responses[path] = stdout;
+    }
+  }
+
   const exitedOnItsOwn = exited;
   if (!exited) {
     await exec('docker', ['rm', '-f', name]).catch(() => undefined);
     await Promise.race([done, new Promise((r) => setTimeout(r, 15_000))]);
   }
-  return { exited: exitedOnItsOwn, exitCode: exitedOnItsOwn ? exitCode : null, healthy, output };
+  return { exited: exitedOnItsOwn, exitCode: exitedOnItsOwn ? exitCode : null, healthy, output, responses };
 }
