@@ -4,8 +4,9 @@ import { APP_URL } from './support/env.ts';
 // Black-box acceptance and security tests (docs/verification.md, sections 1 and 5).
 // They run against the stack started with compose.test.yml; see README.md.
 //
-// Until the evidence page's publishing gate exists (section 4), the suite
-// records pass/fail results only: no screenshots, videos or traces.
+// Playwright's own screenshots, videos and traces stay off: support/evidence.ts
+// records the evidence page's transcripts, and screenshots and video for tests
+// tagged @ui, with sensitive elements masked.
 export default defineConfig({
   testDir: '..',
   testMatch: ['acceptance/**/*.spec.ts', 'security/**/*.spec.ts'],

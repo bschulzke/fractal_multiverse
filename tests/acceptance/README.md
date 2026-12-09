@@ -113,4 +113,10 @@ The tests read and seed the schema the app creates today (`server/FractalMultive
 
 ## Results
 
-Until the evidence page's publishing gate exists (docs/verification.md, section 4), the suite records pass/fail only: no screenshots, videos or traces. CI writes a table of results to the job summary (`scripts/summary.mjs`).
+CI writes a table of results to the job summary (`scripts/summary.mjs`) and builds the evidence page (docs/verification.md, section 4). Every test gets a transcript of its API calls. Screenshots and video are recorded only for tests tagged `@ui`:
+
+```ts
+test('the home page offers sign-in with Google and with GitHub', { tag: '@ui' }, async ({ browser }) => { … });
+```
+
+Tag a test `@ui` when what it checks is something a person would want to see: a page, a message shown to the user, a flow through the UI. Don't tag tests that use the browser only to sign in or reach a state before checking the API or the database.

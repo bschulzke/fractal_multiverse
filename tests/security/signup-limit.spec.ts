@@ -7,7 +7,7 @@ import { newClientIp, newEmail } from '../acceptance/support/ids.ts';
 import { finishSignIn, newVisitor, signIn, startSignIn } from '../acceptance/support/session.ts';
 import { expect, test } from '../acceptance/support/test.ts';
 
-test('a fourth new account from one IP address in a day is refused; returning users and other addresses are unaffected', async ({ browser }) => {
+test('a fourth new account from one IP address in a day is refused; returning users and other addresses are unaffected', { tag: '@ui' }, async ({ browser }) => {
   const ip = newClientIp();
   const first = await signIn(browser, { ip, provider: 'google' });
   await signIn(browser, { ip, provider: 'github' });

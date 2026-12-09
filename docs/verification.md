@@ -93,7 +93,7 @@ The full list lives in `.github/verification-guard/protected-paths.txt`.
 CI builds one evidence page per PR from the acceptance run, and publishes it to GitHub Pages at `https://bschulzke.github.io/fractal_multiverse/pr-<number>/`. A comment on the PR links it, and the page is removed when the PR closes. It contains:
 
 - every acceptance test with its pass/fail result and, for failures, the first lines of the error,
-- a video and final screenshots of every browser page each test opened,
+- for tests tagged `@ui`, a video and final screenshots of every browser page the test opened. Tag a test `@ui` when its result is something to look at (a page, a message, a flow); tests that use the browser only to sign in or reach a state get no pictures, since they would all show the same thing,
 - a transcript of every API call each test made,
 - the commit, and a link to the CI run with every check.
 

@@ -7,7 +7,7 @@ import { newValidKey } from './support/fake-anthropic.ts';
 import { signIn } from './support/session.ts';
 import { expect, test } from './support/test.ts';
 
-test('the key settings page saves a key, then shows only its hint, and marks sensitive elements', async ({ browser }) => {
+test('the key settings page saves a key, then shows only its hint, and marks sensitive elements', { tag: '@ui' }, async ({ browser }) => {
   const session = await signIn(browser);
   const { page } = session.visitor;
   const key = await newValidKey();
