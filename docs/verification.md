@@ -181,6 +181,6 @@ Three layers, from most to least frequent. The fake Anthropic API (`tests/accept
    - an unknown request field is refused, as the rules assume;
    - an invalid key's 401 passes the rules.
 
-   If the API drifts from the rules, this test fails and the rules are updated (an owner-approved change). It prints no key and no model output, and produces no screenshots or transcripts. With no key configured, it reports NOT RUN with a warning.
+   If the API drifts from the rules, this test fails and the rules are updated (an owner-approved change). It prints no key and no model output, and produces no screenshots or transcripts. With no key, it fails and says NOT RUN: a run that checked nothing must not look like a pass.
 
 The harness's own unit tests (`node --test 'tests/acceptance/fakes/anthropic/*.test.mjs' '.github/live-smoke/*.test.mjs'`) run in the acceptance job. Among other things, they run the smoke test's checks against the fake, so the fake and the real API pass the same checks.

@@ -42,7 +42,8 @@ export function smokeRequest(model) {
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
- * Runs the checks. Returns { status: 'passed' | 'failed' | 'skipped', lines }.
+ * Runs the checks. Returns { status: 'passed' | 'failed', lines }. A missing
+ * key fails: a run that checked nothing must not look like a pass.
  * fetch and wait are injectable so the checks themselves can be tested offline.
  */
 export async function smoke({ key, fetch = globalThis.fetch, wait = sleep, api = API }) {
@@ -54,7 +55,12 @@ export async function smoke({ key, fetch = globalThis.fetch, wait = sleep, api =
   };
   const pass = (what) => lines.push(`- ✅ ${what}`);
   if (!key) {
-    return { status: 'skipped', lines: ['- ⚠️ NOT RUN: the `live-smoke` environment has no `ANTHROPIC_API_KEY` secret (docs/verification.md, section 9).'] };
+    return {
+      status: 'failed',
+      lines: [
+        '- ❌ NOT RUN: this job got no `ANTHROPIC_API_KEY`. Check that the secret is in the environment named exactly `live-smoke` (Settings → Environments; a workflow that names a missing environment creates an empty one), then run this workflow again (docs/verification.md, section 9).',
+      ],
+    };
   }
 
   const call = async (method, path, { apiKey = key, body } = {}) => {
@@ -150,6 +156,6 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const report = redact(`## Live smoke test: ${result.status}\n\n${result.lines.join('\n')}\n`, key);
   console.log(report);
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, report);
-  if (result.status === 'skipped') console.log('::warning::Live smoke test NOT RUN: no ANTHROPIC_API_KEY in the live-smoke environment.');
+  if (!key) console.log('::error::Live smoke test NOT RUN: no ANTHROPIC_API_KEY reached this job from the live-smoke environment.');
   process.exit(result.status === 'failed' ? 1 : 0);
 }

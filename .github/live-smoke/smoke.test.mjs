@@ -31,10 +31,10 @@ test('passes against the fake Anthropic API: the same checks hold for the fake a
   assert.equal(result.lines.length, 4);
 });
 
-test('without a key it reports NOT RUN and calls nothing', async () => {
+test('without a key it fails, saying NOT RUN, and calls nothing: a run that checked nothing is not a pass', async () => {
   let calls = 0;
   const result = await smoke({ key: '', fetch: async () => (calls++, new Response('{}')) });
-  assert.equal(result.status, 'skipped');
+  assert.equal(result.status, 'failed');
   assert.match(result.lines.join(), /NOT RUN/);
   assert.equal(calls, 0);
 });
