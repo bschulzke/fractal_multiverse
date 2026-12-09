@@ -31,6 +31,15 @@ function lazySize(b: number, d: number) {
   return fullSize(b, Math.min(d, 2));
 }
 
+/** Opens /trees/new and checks every control in the page contract is there, so a missing one fails fast and by name. */
+async function openNewTreePage(page: Page) {
+  await page.goto('/trees/new');
+  for (const label of ['Title', 'Seed', 'Breadth', 'Depth', 'Tone', 'Time step (years)', 'Time mode', 'Generation mode', 'Model']) {
+    await expect(page.getByLabel(label).first(), `the new-tree page has a control labelled "${label}"`).toBeVisible();
+  }
+  await expect(page.getByRole('button', { name: 'Create tree' }), 'the new-tree page has a "Create tree" button').toBeVisible();
+}
+
 async function setSize(page: Page, breadth: number, depth: number) {
   await page.getByLabel('Breadth').fill(String(breadth));
   await page.getByLabel('Depth').fill(String(depth));
@@ -49,7 +58,7 @@ test('before anything is generated, the new-tree page shows the projected node a
   const key = await newValidKey();
   expect((await s.api.putKey(s.id, key)).status, 'registering a key').toBe(200);
   const { page } = s.visitor;
-  await page.goto('/trees/new');
+  await openNewTreePage(page);
 
   await page.getByLabel('Generation mode').selectOption({ label: 'Full' });
   await setSize(page, 3, 4);
@@ -82,7 +91,7 @@ test('a tree created from the new-tree page opens with its seed, and is stored w
   const s = await signIn(browser);
   expect((await s.api.putKey(s.id, await newValidKey())).status, 'registering a key').toBe(200);
   const { page } = s.visitor;
-  await page.goto('/trees/new');
+  await openNewTreePage(page);
 
   await page.getByLabel('Title').fill('Fixture bridge vote');
   await page.getByLabel('Seed').fill('A synthetic seed event: the fixture town council votes on a new bridge.');
