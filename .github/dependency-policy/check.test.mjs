@@ -1,7 +1,7 @@
 // Run with: npm test (in .github/dependency-policy). Pins below are made up.
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkFamilies, isManifest, majorOf, scanPins, targetFrameworkMajor } from './check.mjs';
+import { checkFamilies, isManifest, majorOf, scanPins, summary, targetFrameworkMajor } from './check.mjs';
 import { families } from './policy.mjs';
 
 const SHA = 'a'.repeat(40);
@@ -153,4 +153,9 @@ describe('scanPins (independent of Renovate)', () => {
     const v = scan('Dockerfile', dockerfile);
     assert.deepEqual(v, ['Not tracked by Renovate: Dockerfile: image busybox:1.']);
   });
+});
+
+test('the summary escapes backslashes and pipes in violations, so the table can\'t be broken', () => {
+  const md = summary({ deps: [], families: [], members: new Map(), violations: ['a | b \\| c'], tfMajor: 10 });
+  assert.ok(md.includes('- a \\| b \\\\\\| c'), md);
 });
