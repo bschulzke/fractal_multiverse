@@ -1,0 +1,13 @@
+{
+  "description": "401 authentication_error: the key was revoked or never existed (also what the fake sends for unregistered keys). The weekly smoke test checks the real API's 401 has this shape.",
+  "source": "hand-written: the smoke test checks the real 401 against the same shape rules every week",
+  "status": 401,
+  "body": {
+    "type": "error",
+    "error": {
+      "type": "authentication_error",
+      "message": "invalid x-api-key"
+    },
+    "request_id": "req_fixture_template"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "description": "429 rate_limit_error with retry-after: the user's key is over its rate limit.",
+  "source": "hand-written: hitting a real rate limit on purpose would cost money and disturb the smoke-test workspace",
+  "status": 429,
+  "headers": {
+    "retry-after": "7"
+  },
+  "body": {
+    "type": "error",
+    "error": {
+      "type": "rate_limit_error",
+      "message": "This request would exceed the rate limit for your organization. Please reduce the prompt length or the maximum tokens requested, or try again later."
+    },
+    "request_id": "req_fixture_template"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "description": "Cut off at max_tokens partway through a text answer, before any tool call.",
+  "source": "hand-written: recording it would need a request built to run out of tokens; the shape is documented",
+  "status": 200,
+  "body": {
+    "id": "msg_fixture_template",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "content": [
+      {
+        "type": "text",
+        "text": "Here are three ways the vote could have gone. First, the council"
+      }
+    ],
+    "stop_reason": "max_tokens",
+    "stop_sequence": null,
+    "usage": {
+      "input_tokens": 412,
+      "output_tokens": 16
+    }
+  }
+}

@@ -1,0 +1,36 @@
+name: Live smoke test
+
+# A few calls to the real Anthropic API (docs/verification.md, section 9,
+# layer 3): weekly and by hand, never on pull requests, so no PR code ever runs
+# with the key. The key lives only in the `live-smoke` environment, from an
+# Anthropic Console workspace with a low monthly spend limit.
+on:
+  schedule:
+    - cron: '37 16 * * 3' # Wednesdays, 16:37 UTC
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: live-smoke
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    name: Live smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: live-smoke
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - name: Run against the real API (Haiku, a few dozen tokens)
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: node .github/live-smoke/smoke.mjs

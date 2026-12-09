@@ -102,8 +102,11 @@ services:
     <<: *hardening
     environment:
       PORT: "9200"
+      FIXTURES_DIR: /fixtures
     volumes:
       - ./tests/acceptance/fakes/anthropic:/fake:ro
+      # Recorded and hand-written Claude responses (docs/verification.md, section 9).
+      - ./tests/fixtures/claude:/fixtures:ro
     ports:
       - "127.0.0.1:9200:9200"
     healthcheck:
