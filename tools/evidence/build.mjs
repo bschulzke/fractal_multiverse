@@ -101,7 +101,7 @@ pre{white-space:pre-wrap;word-break:break-word;background:#f6f6f6;padding:.5em;b
 details{margin:.3em 0}.call h4{margin:.4em 0 .1em;font-size:.85em}
 </style></head><body>
 <h1>${esc(title)}</h1>
-<p class="summary"><b>${passed} of ${tests.length} tests passed.</b>${meta.sha ? ` Commit <code>${esc(meta.sha.slice(0, 7))}</code>.` : ''}${meta.runUrl ? ` <a href="${esc(meta.runUrl)}">CI run and every check</a>.` : ''} Built ${esc(meta.builtAt)}.</p>
+<p class="summary"><b>${passed} of ${tests.length} tests passed.</b>${meta.sha ? ` Commit <code>${esc(meta.sha.slice(0, 7))}</code>.` : ''}${meta.runUrl ? ` <a href="${esc(meta.runUrl)}">CI run and every check</a>.` : ''} <a href="mutation/">Mutation testing report</a>. Built ${esc(meta.builtAt)}.</p>
 <p class="summary">Synthetic data only. Elements marked <code>data-sensitive</code> are blacked out; keys in transcripts are redacted. Everything here passed the publishing gate before it was published.</p>
 <ul class="tests">${list}</ul>
 ${sections.join('\n')}

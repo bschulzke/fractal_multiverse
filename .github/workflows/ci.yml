@@ -64,6 +64,76 @@ jobs:
             exit 1
           fi
 
+  # Mutation testing (docs/verification.md, section 8): Stryker.NET plants one
+  # bug at a time in the server's risk modules and runs the server tests
+  # against each. Fails below the break threshold in
+  # server/FractalMultiverse.Tests/stryker-config.json. Its report joins the
+  # evidence page after passing the publishing gate.
+  mutation:
+    name: mutation
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    outputs:
+      report: ${{ steps.upload.outcome == 'success' && 'uploaded' || 'none' }}
+    services:
+      postgres:
+        image: postgres:17@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust # throwaway, job-local database
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - name: Restore Stryker.NET and packages
+        working-directory: server
+        run: |
+          dotnet tool restore
+          dotnet restore FractalMultiverse.slnx
+      - name: Mutation testing (risk modules)
+        id: stryker
+        working-directory: server/FractalMultiverse.Tests
+        env:
+          FM_TEST_POSTGRES: Host=localhost;Port=5432;Username=postgres;Database=postgres
+        run: dotnet stryker --output "$RUNNER_TEMP/stryker"
+      - name: Mutation report (job summary and evidence page)
+        id: report
+        if: ${{ !cancelled() && steps.stryker.outcome != 'skipped' }}
+        env:
+          EVIDENCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          EVIDENCE_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          report="$RUNNER_TEMP/stryker/reports/mutation-report.json"
+          MUTATION_BREAK="$(jq -r '."stryker-config".thresholds.break' server/FractalMultiverse.Tests/stryker-config.json)" \
+            node tools/evidence/mutation.mjs "$report" mutation-site >> "$GITHUB_STEP_SUMMARY"
+      - name: Publishing gate (text only)
+        id: gate
+        if: ${{ !cancelled() && steps.report.outcome == 'success' }}
+        run: node tools/evidence/gate.mjs mutation-site
+      - name: Upload the mutation report
+        id: upload
+        if: ${{ !cancelled() && steps.gate.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutation
+          path: mutation-site
+          retention-days: 7
+          if-no-files-found: error
+
   client:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -181,7 +251,7 @@ jobs:
       # passes, since artifacts on a public repo are readable by anyone signed in.
       - name: Evidence tools unit tests
         if: ${{ !cancelled() }}
-        run: node --test tools/evidence/evidence.test.mjs
+        run: node --test 'tools/evidence/*.test.mjs'
       - name: Build the evidence page
         id: build
         if: ${{ !cancelled() }}
@@ -233,7 +303,7 @@ jobs:
     # on the PR. Separate from the acceptance job so the job that can write to
     # the repo never runs the app's code. Same-repo PRs only (forks get no
     # write token).
-    needs: acceptance
+    needs: [acceptance, mutation]
     if: >-
       ${{ !cancelled() && github.event_name == 'pull_request'
       && github.event.pull_request.head.repo.full_name == github.repository
@@ -255,6 +325,17 @@ jobs:
         with:
           name: evidence
           path: evidence-site
+      - name: Add the mutation report
+        if: ${{ needs.mutation.outputs.report == 'uploaded' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mutation
+          path: evidence-site/mutation
+      - name: Say so if there is no mutation report
+        if: ${{ needs.mutation.outputs.report != 'uploaded' }}
+        run: |
+          mkdir -p evidence-site/mutation
+          printf '%s\n' '<!doctype html><meta charset="utf-8"><title>Mutation testing</title><p><a href="../">&larr; Evidence page</a></p><h1>Mutation testing</h1><p>No mutation report for this commit: the mutation job did not produce one, or its report did not pass the publishing gate. See the CI run.</p>' > evidence-site/mutation/index.html
       - name: Push to gh-pages
         env:
           GH_TOKEN: ${{ github.token }}

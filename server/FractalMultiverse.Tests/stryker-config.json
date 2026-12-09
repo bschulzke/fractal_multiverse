@@ -1,0 +1,23 @@
+{
+  "stryker-config": {
+    "project": "FractalMultiverse.Api.csproj",
+    "test-runner": "mtp",
+    "configuration": "Release",
+    "mutation-level": "Standard",
+    "coverage-analysis": "perTest",
+    "build-properties": ["TreatWarningsAsErrors=false"],
+    "mutate": [
+      "**/Endpoints/AccountEndpoints.cs",
+      "**/Endpoints/TreeEndpoints.cs",
+      "**/Auth/AccountService.cs",
+      "**/Trees/TreeService.cs",
+      "**/Domain/TreeRules.cs",
+      "**/ApiKeys/ApiKeyService.cs",
+      "**/ApiKeys/KeyedHasher.cs",
+      "**/Logging/KeyRedactor.cs"
+    ],
+    "thresholds": { "high": 90, "low": 80, "break": 80 },
+    "reporters": ["json", "html", "progress", "cleartext"],
+    "additional-timeout": 10000
+  }
+}
