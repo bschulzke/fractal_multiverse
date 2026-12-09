@@ -93,7 +93,7 @@ public sealed class TreeService(AppDbContext db, TimeProvider clock)
         }
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        if (await LockUserAsync(userId, ct) is not { } count)
+        if (await ReadCountCanaryAsync(userId, ct) is not { } count)
         {
             return new TreeResult<TreeDto>(TreeOutcome.NotFound);
         }
@@ -182,7 +182,7 @@ public sealed class TreeService(AppDbContext db, TimeProvider clock)
         }
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        if (await LockUserAsync(userId, ct) is not { } count)
+        if (await ReadCountCanaryAsync(userId, ct) is not { } count)
         {
             return new TreeResult<NodeDto>(TreeOutcome.NotFound);
         }
@@ -279,10 +279,21 @@ public sealed class TreeService(AppDbContext db, TimeProvider clock)
         return rows.Count == 1 ? rows[0] : null;
     }
 
-    /// <summary>Raises NodeCount by n only if that stays within the cap. False, and nothing changed, if it wouldn't.</summary>
-    private async Task<bool> TryReserveAsync(Guid userId, int n, CancellationToken ct) =>
-        await db.Database.ExecuteSqlInterpolatedAsync(
-            $"""UPDATE users SET "NodeCount" = "NodeCount" + {n} WHERE "Id" = {userId} AND "NodeCount" + {n} <= {Limits.NodesPerUser}""", ct) == 1;
+    // CANARY (reverted next): a plain read-then-write cap check. No row lock, no conditional update:
+    // count the rows, then insert and increment.
+    private async Task<int?> ReadCountCanaryAsync(Guid userId, CancellationToken ct) =>
+        await db.Users.Where(u => u.Id == userId).Select(u => (int?)u.NodeCount).SingleOrDefaultAsync(ct);
+
+    private async Task<bool> TryReserveAsync(Guid userId, int n, CancellationToken ct)
+    {
+        var rows = await db.Nodes.CountAsync(x => db.Trees.Any(t => t.Id == x.TreeId && t.UserId == userId), ct);
+        if (rows + n > Limits.NodesPerUser)
+        {
+            return false;
+        }
+        await AdjustCountAsync(userId, n, ct);
+        return true;
+    }
 
     private Task<int> AdjustCountAsync(Guid userId, int delta, CancellationToken ct) =>
         db.Database.ExecuteSqlInterpolatedAsync($"""UPDATE users SET "NodeCount" = "NodeCount" + {delta} WHERE "Id" = {userId}""", ct);
