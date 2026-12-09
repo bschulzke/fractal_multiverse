@@ -102,6 +102,9 @@ api.MapGet("/health", async (AppDbContext db, CancellationToken ct) =>
 
 api.MapAccountEndpoints();
 
+// CANARY: a throwaway endpoint with no authorization-matrix entry. The route-inventory test must fail. Reverted next.
+api.MapGet("/canary", () => Results.Ok());
+
 if (app.Environment.IsEnvironment("Testing"))
 {
     api.MapTestEndpoints();
