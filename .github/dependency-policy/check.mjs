@@ -178,6 +178,6 @@ export function summary({ deps, families, members, violations, tfMajor }) {
   md += `${deps.length} dependencies from Renovate's extract. .NET target framework: ${tfMajor ?? 'unknown'}.\n\n`;
   md += '| Family | Members | Rules |\n| --- | --- | --- |\n';
   for (const f of families) md += `| ${f.name} | ${members.get(f.name)?.length ?? 0} | ${f.rules.join(', ') || 'none'} |\n`;
-  if (violations.length) md += `\n### Violations\n\n${violations.map((v) => `- ${v.replace(/\|/g, '\\|')}`).join('\n')}\n`;
+  if (violations.length) md += `\n### Violations\n\n${violations.map((v) => `- ${v.replace(/[\\|]/g, '\\$&')}`).join('\n')}\n`;
   return md;
 }
