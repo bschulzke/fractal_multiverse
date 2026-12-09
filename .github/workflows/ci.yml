@@ -129,9 +129,8 @@ jobs:
 
   # Black-box acceptance and security tests (docs/verification.md, sections 1
   # and 5) against the whole stack, with the fake sign-in provider and fake
-  # Anthropic API from tests/acceptance/compose.test.yml. Results are pass/fail
-  # only (job summary): no screenshots, videos or traces are uploaded until the
-  # evidence page's publishing gate exists.
+  # Anthropic API from tests/acceptance/compose.test.yml. Results go to the job
+  # summary and the evidence page (section 4).
   acceptance:
     name: acceptance
     runs-on: ubuntu-latest
@@ -153,6 +152,8 @@ jobs:
           node-version: 26
           cache: npm
           cache-dependency-path: tests/acceptance/package-lock.json
+      - name: Claude test harness unit tests (fake Anthropic API, fixtures, live smoke checks)
+        run: node --test 'tests/acceptance/fakes/anthropic/*.test.mjs' '.github/live-smoke/*.test.mjs'
       - name: Start the stack with the test overlay
         run: |
           # Throwaway values for this job only; never reused.

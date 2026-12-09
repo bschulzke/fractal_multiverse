@@ -28,7 +28,11 @@ Start from a fresh stack (`down --volumes`, then `up`) before rerunning. The cli
 `compose.test.yml` adds two fakes, which never leave this folder:
 
 - **`fakes/oauth`**: a fake Google (OIDC) and GitHub (OAuth 2.0) provider. Its login page signs in any `@example.test` email you type, with a stable provider user ID per email. Its **Cancel** button returns `error=access_denied`. It checks the client ID, client secret, `redirect_uri` (must start with `https://localhost/` or `https://localhost:8443/`) and PKCE, and each code works once. It passes `state` back untouched: checking it is the app's job.
-- **`fakes/anthropic`**: a fake Anthropic API. `GET /v1/models` requires `anthropic-version` and answers 200 only for keys the tests register through its control endpoint. Every other key gets the real API's 401. A key registered as `server-error` gets a 500 whose body contains the key.
+- **`fakes/anthropic`**: a fake Anthropic API (docs/verification.md, section 9). Every `/v1/` request needs `anthropic-version` and a key the tests registered; every other key gets the real API's 401. A key registered as `server-error` gets a 500 whose body contains the key. `GET /v1/models` lists one Opus, one Sonnet and one Haiku. `POST /v1/messages`:
+  - checks the request against the Messages API's shape (`fakes/anthropic/shape.mjs`), and refuses a bad one with the real API's 400, or an unknown model with 404;
+  - then answers with what the test scripted for that key, using `scriptMessages(key, responses, otherwise)` from `support/fake-anthropic.ts`. A step is a fixture name from `tests/fixtures/claude/`, an inline response, either one after `delayMs`, or `{ disconnect: true }`. The fake refuses fixtures and inline responses the real API couldn't send. A request with nothing scripted gets a 500 that says so.
+
+  `messageRequestsWithKey(key)` returns what the app sent: each request's full body, header names, and any problems the fake found. Feature-specific fixtures (for example, the generation tool's output) go in `tests/fixtures/claude/` with a `description` and a `source` (see its README).
 
 There are two entry points to the same app:
 
