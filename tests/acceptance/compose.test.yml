@@ -1,0 +1,90 @@
+# Acceptance-test overlay for docker-compose.yml. Test-only: never deployed.
+#
+#   docker compose -p fm-acceptance -f docker-compose.yml -f tests/acceptance/compose.test.yml \
+#     up --build --detach --wait
+#
+# Adds a fake sign-in provider and a fake Anthropic API, points the app at
+# them, and publishes ports on 127.0.0.1 only for the test runner. Needs
+# POSTGRES_PASSWORD and API_KEY_HMAC_SECRET in .env (CI generates both).
+# Relative paths resolve from the repo root (the first file's folder).
+
+x-hardening: &hardening
+  read_only: true
+  user: node
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+services:
+  db:
+    # The tests check database state directly.
+    ports:
+      - "127.0.0.1:55432:5432"
+
+  app:
+    environment:
+      ASPNETCORE_ENVIRONMENT: Testing
+      # More logging than production, so the "no key in any log line" test
+      # has more to check.
+      Logging__LogLevel__Default: Debug
+      Logging__LogLevel__Microsoft.AspNetCore: Debug
+      # Fixture OAuth clients, known to the fake provider. Not secrets.
+      Auth__Google__ClientId: fixture-google-client-id
+      Auth__Google__ClientSecret: fixture-google-client-secret
+      Auth__GitHub__ClientId: fixture-github-client-id
+      Auth__GitHub__ClientSecret: fixture-github-client-secret
+      # The test sign-in provider. The browser reaches it at PublicUrl, the app
+      # at InternalUrl. Production must refuse to start with this set.
+      Auth__TestProvider__PublicUrl: http://localhost:9100
+      Auth__TestProvider__InternalUrl: http://fake-oauth:9100
+      # Production must refuse any value but https://api.anthropic.com.
+      Anthropic__BaseUrl: http://fake-anthropic:9200
+      ApiKeys__HmacSecret: ${API_KEY_HMAC_SECRET:?Set API_KEY_HMAC_SECRET in .env}
+    depends_on:
+      fake-oauth:
+        condition: service_healthy
+      fake-anthropic:
+        condition: service_healthy
+
+  caddy:
+    volumes:
+      # Same as the production Caddyfile, plus a test-only client IP header.
+      - ./tests/acceptance/Caddyfile.test:/etc/caddy/Caddyfile:ro
+
+  fake-oauth:
+    image: node:22-alpine@sha256:4e5e4d771c83a7427bf92fa7706b43a3bb0e0374ff2583319a4af2e46e05e694
+    command: ["node", "/fake/server.mjs"]
+    <<: *hardening
+    environment:
+      PORT: "9100"
+      PUBLIC_URL: http://localhost:9100
+      INTERNAL_URL: http://fake-oauth:9100
+      ALLOWED_REDIRECT_PREFIX: https://localhost/
+      GOOGLE_CLIENT_ID: fixture-google-client-id
+      GOOGLE_CLIENT_SECRET: fixture-google-client-secret
+      GITHUB_CLIENT_ID: fixture-github-client-id
+      GITHUB_CLIENT_SECRET: fixture-github-client-secret
+    volumes:
+      - ./tests/acceptance/fakes/oauth:/fake:ro
+    ports:
+      - "127.0.0.1:9100:9100"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:9100/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  fake-anthropic:
+    image: node:22-alpine@sha256:4e5e4d771c83a7427bf92fa7706b43a3bb0e0374ff2583319a4af2e46e05e694
+    command: ["node", "/fake/server.mjs"]
+    <<: *hardening
+    environment:
+      PORT: "9200"
+    volumes:
+      - ./tests/acceptance/fakes/anthropic:/fake:ro
+    ports:
+      - "127.0.0.1:9200:9200"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:9200/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
