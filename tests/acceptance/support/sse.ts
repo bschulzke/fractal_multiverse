@@ -5,6 +5,7 @@
 // the test: no event may ever carry a key.
 import https from 'node:https';
 import { KeyLeakError, type Cookie } from './api.ts';
+import { caddyRootCertificate } from './compose.ts';
 import { APP_URL } from './env.ts';
 import { recordCall } from './evidence.ts';
 
@@ -34,13 +35,14 @@ export class EventStream {
    * status 0 if none arrive within the timeout). A non-200 response's body is
    * read in full.
    */
-  static open(path: string, auth: { ip: string; cookies: Cookie[] }, timeoutMs = 15_000): Promise<EventStream> {
+  static async open(path: string, auth: { ip: string; cookies: Cookie[] }, timeoutMs = 15_000): Promise<EventStream> {
     const url = new URL(path, APP_URL);
     const cookie = auth.cookies.map((c) => `${c.name}=${c.value}`).join('; ');
+    const ca = await caddyRootCertificate(); // Caddy serves localhost from its own internal CA
     return new Promise((resolve, reject) => {
       const req = https.request(url, {
         method: 'GET',
-        rejectUnauthorized: false, // Caddy serves localhost with its own internal CA
+        ca,
         headers: { accept: 'text/event-stream', 'X-Test-Client-Ip': auth.ip, ...(cookie ? { cookie } : {}) },
       });
       const timer = setTimeout(() => {
