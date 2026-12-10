@@ -384,6 +384,8 @@ public class AccountEndpointsTests(AppHost app) : IClassFixture<AppHost>
         await AssertProblemAsync(res, HttpStatusCode.Conflict, "This key is already registered to another account. Create a separate key for this app.");
         Assert.Null(await StoredKeyAsync(second.Id));
         Assert.NotNull(await StoredKeyAsync(first.Id));
+        // Refused before it is sent to Anthropic: only the first account's registration checked it.
+        Assert.Single(app.Validator.Checked, k => k == key);
     }
 
     [Fact]

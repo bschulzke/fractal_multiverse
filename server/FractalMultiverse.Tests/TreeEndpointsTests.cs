@@ -278,6 +278,41 @@ public class TreeEndpointsTests(AppHost app) : IClassFixture<AppHost>
     }
 
     [Fact]
+    public async Task ATreeListsItsNodesByDepthThenInTheOrderTheyWereAdded()
+    {
+        var user = await ActivatedUserAsync();
+        var tree = await CreateTreeAsync(user, ValidTree.Replace("\"depth\":2", "\"depth\":3", StringComparison.Ordinal));
+        var first = await AddChildAsync(user, IdOf(tree), SeedOf(tree), """{"title":"First"}""");
+        var second = await AddChildAsync(user, IdOf(tree), SeedOf(tree), """{"title":"Second"}""");
+        var grandchild = await AddChildAsync(user, IdOf(tree), IdOf(second), """{"title":"Grandchild"}""");
+        var third = await AddChildAsync(user, IdOf(tree), SeedOf(tree), """{"title":"Third"}""");
+
+        using var res = await user.Client.GetAsync(U($"/api/trees/{IdOf(tree)}"), Ct);
+
+        var nodes = (await Http.BodyAsync(res)).GetProperty("nodes").EnumerateArray().ToList();
+        Assert.Equal([SeedOf(tree), IdOf(first), IdOf(second), IdOf(third), IdOf(grandchild)], nodes.Select(IdOf));
+        Assert.Equal([0, 1, 1, 1, 2], nodes.Select(n => n.GetProperty("depth").GetInt32()));
+        Assert.Equal([0, 0, 1, 2, 0], nodes.Select(n => n.GetProperty("sortOrder").GetInt32()));
+        Assert.Equal(2, grandchild.GetProperty("depth").GetInt32());
+        Assert.All(nodes, n => Assert.False(n.GetProperty("pinned").GetBoolean()));
+        var seed = nodes[0];
+        Assert.Equal(("", "", 0.0), (seed.GetProperty("timeLabel").GetString(), seed.GetProperty("divergence").GetString(), seed.GetProperty("timeOffset").GetDouble()));
+    }
+
+    [Fact]
+    public async Task ANodeWithoutATimeOffsetTakesItsParentsAndBlankTextFields()
+    {
+        var user = await ActivatedUserAsync();
+        var tree = await CreateTreeAsync(user);
+        var parent = await AddChildAsync(user, IdOf(tree), SeedOf(tree), """{"title":"Later","timeOffset":12.5}""");
+
+        var child = await AddChildAsync(user, IdOf(tree), IdOf(parent), """{"title":"Same time"}""");
+
+        Assert.Equal(12.5, child.GetProperty("timeOffset").GetDouble());
+        Assert.Equal(("", "", ""), (child.GetProperty("summary").GetString(), child.GetProperty("timeLabel").GetString(), child.GetProperty("divergence").GetString()));
+    }
+
+    [Fact]
     public async Task AnotherUsersTreeAndAMissingTreeBothGet404WhenRead()
     {
         var owner = await ActivatedUserAsync();
@@ -546,6 +581,21 @@ public class TreeEndpointsTests(AppHost app) : IClassFixture<AppHost>
         Assert.Equal(HttpStatusCode.NoContent, res.StatusCode);
         Assert.Equal(1, await StoredNodesAsync(IdOf(tree)));
         Assert.Equal(1, await NodeCountAsync(user.Id));
+    }
+
+    [Fact]
+    public async Task DeletingANodeMovesItsTreeToTheTopOfTheList()
+    {
+        var user = await ActivatedUserAsync();
+        var older = await CreateTreeAsync(user, ValidTree.Replace("Fixture tree", "Older", StringComparison.Ordinal));
+        var child = await AddChildAsync(user, IdOf(older), SeedOf(older));
+        var newer = await CreateTreeAsync(user, ValidTree.Replace("Fixture tree", "Newer", StringComparison.Ordinal));
+
+        using var res = await user.Client.DeleteAsync(U($"/api/trees/{IdOf(older)}/nodes/{IdOf(child)}"), Ct);
+        using var list = await user.Client.GetAsync(U("/api/trees"), Ct);
+
+        Assert.Equal(HttpStatusCode.NoContent, res.StatusCode);
+        Assert.Equal([IdOf(older), IdOf(newer)], (await Http.BodyAsync(list)).EnumerateArray().Select(IdOf));
     }
 
     [Fact]
