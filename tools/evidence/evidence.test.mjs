@@ -136,4 +136,24 @@ describe('build', () => {
     assert.ok(html.indexOf('PR #12') < html.indexOf('PR #3'));
     assert.ok(!html.includes('not-a-pr'));
   });
+
+  test('the root index lists master first, when it has a page', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'index-test-'));
+    for (const folder of ['pr-5', 'master']) {
+      mkdirSync(join(dir, folder));
+      writeFileSync(join(dir, folder, 'meta.json'), JSON.stringify({ passed: 2, total: 2, sha: 'def5678', builtAt: 't' }));
+    }
+    const html = indexHtml(dir);
+    assert.match(html, /<a href="master\/">master \(the latest merge\)<\/a>: 2 of 2 passed/);
+    assert.ok(html.indexOf('master (the latest merge)') < html.indexOf('PR #5'));
+  });
+
+  test('a page built for a push to master says so, and a PR number wins over a branch', () => {
+    const out = mkdtempSync(join(tmpdir(), 'build-branch-'));
+    build(mkdtempSync(join(tmpdir(), 'no-results-')), out, { EVIDENCE_BRANCH: 'master' });
+    assert.match(readFileSync(join(out, 'index.html'), 'utf8'), /<title>Evidence for master<\/title>/);
+    const out2 = mkdtempSync(join(tmpdir(), 'build-branch-'));
+    build(mkdtempSync(join(tmpdir(), 'no-results-')), out2, { EVIDENCE_PR: '9', EVIDENCE_BRANCH: 'master' });
+    assert.match(readFileSync(join(out2, 'index.html'), 'utf8'), /<title>Evidence for PR #9<\/title>/);
+  });
 });

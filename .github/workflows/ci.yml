@@ -267,6 +267,7 @@ jobs:
         if: ${{ !cancelled() }}
         env:
           EVIDENCE_PR: ${{ github.event.pull_request.number }}
+          EVIDENCE_BRANCH: ${{ github.event_name == 'push' && github.ref_name || '' }}
           EVIDENCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           EVIDENCE_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: node tools/evidence/build.mjs tests/acceptance/results evidence-site
@@ -309,15 +310,15 @@ jobs:
 
   publish-evidence:
     name: Publish evidence
-    # Pushes the gated evidence page to gh-pages as pr-<number>/ and links it
-    # on the PR. Separate from the acceptance job so the job that can write to
-    # the repo never runs the app's code. Same-repo PRs only (forks get no
-    # write token).
+    # Pushes the gated evidence page to gh-pages: pr-<number>/ for a PR, linked
+    # on the PR, or master/ for a push to master, replaced on every merge.
+    # Separate from the acceptance job so the job that can write to the repo
+    # never runs the app's code. Same-repo PRs only (forks get no write token).
     needs: [acceptance, mutation]
     if: >-
-      ${{ !cancelled() && github.event_name == 'pull_request'
-      && github.event.pull_request.head.repo.full_name == github.repository
-      && needs.acceptance.outputs.evidence == 'uploaded' }}
+      ${{ !cancelled() && needs.acceptance.outputs.evidence == 'uploaded'
+      && ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+      || (github.event_name == 'push' && github.ref == 'refs/heads/master')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -349,9 +350,10 @@ jobs:
       - name: Push to gh-pages
         env:
           GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
-        run: tools/evidence/publish.sh add "$PR" evidence-site
+          TARGET: ${{ github.event_name == 'push' && 'master' || github.event.pull_request.number }}
+        run: tools/evidence/publish.sh add "$TARGET" evidence-site
       - name: Link the evidence page on the PR
+        if: ${{ github.event_name == 'pull_request' }}
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
