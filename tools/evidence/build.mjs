@@ -4,7 +4,7 @@
 // it before anything is published.
 //
 //   node tools/evidence/build.mjs <results-dir> <out-dir>
-//   Env (all optional): EVIDENCE_PR, EVIDENCE_SHA, EVIDENCE_RUN_URL
+//   Env (all optional): EVIDENCE_PR, EVIDENCE_BRANCH (a push to master), EVIDENCE_SHA, EVIDENCE_RUN_URL
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
 
@@ -61,6 +61,7 @@ export function build(resultsDir, outDir, env = process.env) {
   const passed = tests.filter((t) => t.status === 'pass').length;
   const meta = {
     pr: env.EVIDENCE_PR ? Number(env.EVIDENCE_PR) : null,
+    branch: !env.EVIDENCE_PR && env.EVIDENCE_BRANCH ? env.EVIDENCE_BRANCH : null,
     sha: env.EVIDENCE_SHA ?? null,
     runUrl: env.EVIDENCE_RUN_URL ?? null,
     passed,
@@ -89,7 +90,7 @@ ${transcript}
   });
 
   const list = tests.map((t, i) => `<li class="${t.status}"><a href="#t${i + 1}">${t.status === 'pass' ? '✓' : t.status === 'skipped' ? '–' : '✗'} ${esc(t.title)}</a></li>`).join('\n');
-  const title = `Evidence${meta.pr ? ` for PR #${meta.pr}` : ''}`;
+  const title = `Evidence${meta.pr ? ` for PR #${meta.pr}` : meta.branch ? ` for ${meta.branch}` : ''}`;
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><title>${esc(title)}</title><style>
 body{font:16px/1.5 system-ui,sans-serif;max-width:72rem;margin:0 auto;padding:1rem;color:#1b1b1b;background:#fff}

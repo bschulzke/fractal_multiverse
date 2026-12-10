@@ -90,7 +90,7 @@ The full list lives in `.github/verification-guard/protected-paths.txt`.
 
 ## 4. Evidence page and sensitive data
 
-CI builds one evidence page per PR from the acceptance run, and publishes it to GitHub Pages at `https://bschulzke.github.io/fractal_multiverse/pr-<number>/`. A comment on the PR links it, and the page is removed when the PR closes. It contains:
+CI builds one evidence page per PR from the acceptance run, and publishes it to GitHub Pages at `https://bschulzke.github.io/fractal_multiverse/pr-<number>/`. A comment on the PR links it, and the page is removed when the PR closes. Every push to `master` also publishes a permanent page at `https://bschulzke.github.io/fractal_multiverse/master/`, replaced on each merge, so the current state of `master` always has evidence to link to. It contains:
 
 - every acceptance test with its pass/fail result and, for failures, the first lines of the error,
 - for tests tagged `@ui`, a video and final screenshots of every browser page the test opened. Tag a test `@ui` when its result is something to look at (a page, a message, a flow); tests that use the browser only to sign in or reach a state get no pictures, since they would all show the same thing,
