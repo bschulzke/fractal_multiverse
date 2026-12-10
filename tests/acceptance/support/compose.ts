@@ -3,12 +3,30 @@
 import { execFile, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { promisify } from 'node:util';
+import { query } from './db.ts';
 import { COMPOSE_FILES, COMPOSE_PROJECT, REPO_ROOT } from './env.ts';
 
 const exec = promisify(execFile);
 
 function composeArgs(files: string[]): string[] {
   return ['compose', '-p', COMPOSE_PROJECT, '--project-directory', REPO_ROOT, ...files.flatMap((f) => ['-f', f])];
+}
+
+let caddyCa: Promise<string> | undefined;
+
+/**
+ * The root certificate of Caddy's internal CA, which signs the stack's
+ * https://localhost certificate. Clients outside Playwright trust it
+ * explicitly instead of switching certificate checks off.
+ */
+export function caddyRootCertificate(): Promise<string> {
+  caddyCa ??= exec('docker', [...composeArgs(COMPOSE_FILES), 'exec', '-T', 'caddy', 'cat', '/data/caddy/pki/authorities/local/root.crt'], {
+    timeout: 30_000,
+  }).then(({ stdout }) => {
+    if (!stdout.includes('BEGIN CERTIFICATE')) throw new Error("Test setup: couldn't read Caddy's root certificate from the caddy container");
+    return stdout;
+  });
+  return caddyCa;
 }
 
 /** The app container's log output since the given time. */
@@ -44,6 +62,16 @@ export async function startProductionApp(
   options: { timeoutMs?: number; fetchPaths?: string[] } = {},
 ): Promise<StartupResult> {
   const { timeoutMs = 90_000, fetchPaths = [] } = options;
+  // A Production-configured app runs the generation worker against the real
+  // api.anthropic.com. With a job waiting it would claim it and call the real
+  // API, which tests must never do (CLAUDE.md), so refuse to start one then.
+  const [row] = await query<{ waiting: string }>(
+    `SELECT count(*)::text AS waiting FROM generation_jobs WHERE "Status" IN ('Queued', 'Running')`,
+  );
+  const waiting = row?.waiting ?? 'an unknown number of';
+  if (waiting !== '0') {
+    throw new Error(`Test setup: ${waiting} generation job(s) are still queued or running; a Production app container would call the real Claude API for them. A test before this one left work unfinished.`);
+  }
   const name = `fm-startup-check-${randomBytes(4).toString('hex')}`;
   const envArgs = Object.entries(env).flatMap(([k, v]) => ['-e', `${k}=${v}`]);
   const child = spawn('docker', [...composeArgs([COMPOSE_FILES[0]!]), 'run', '--rm', '--no-deps', '-T', '--name', name, ...envArgs, 'app'], {
