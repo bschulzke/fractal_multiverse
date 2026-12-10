@@ -64,6 +64,28 @@ export const matrix: MatrixEntry[] = [
     body: () => ({ title: 'Added by the matrix test' }),
   },
   { method: 'DELETE', route: '/api/trees/{treeId}/nodes/{nodeId}', access: 'owner', why: 'Deletes a node and its subtree' },
+  {
+    method: 'POST',
+    route: '/api/trees/{treeId}/generate',
+    access: 'owner',
+    why: "Starts generating the tree (full, or lazy's first two levels) with the owner's key",
+    body: () => ({ idempotencyKey: randomUUID() }),
+  },
+  {
+    method: 'POST',
+    route: '/api/trees/{treeId}/nodes/{nodeId}/expand',
+    access: 'owner',
+    why: "Lazy mode: generates one node's children with the owner's key",
+    body: () => ({}),
+  },
+  {
+    method: 'POST',
+    route: '/api/trees/{treeId}/nodes/{nodeId}/retry',
+    access: 'owner',
+    why: "Generates a failed node's children again with the owner's key",
+    body: () => ({}),
+  },
+  { method: 'GET', route: '/api/trees/{treeId}/events', access: 'owner', why: "Live updates (server-sent events) for the owner's tree: new nodes and status changes" },
 ];
 
 /** A valid create-tree body. */

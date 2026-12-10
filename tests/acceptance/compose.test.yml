@@ -38,6 +38,9 @@ services:
       Auth__TestProvider__InternalUrl: http://fake-oauth:9100
       # Production must refuse any value but https://api.anthropic.com.
       Anthropic__BaseUrl: http://fake-anthropic:9200
+      # The app gives up on a Claude call after this many seconds. Short here,
+      # so the timeout tests run in seconds (tests/acceptance/README.md, "Generation").
+      Anthropic__TimeoutSeconds: "6"
       ApiKeys__HmacSecret: ${API_KEY_HMAC_SECRET:?Set API_KEY_HMAC_SECRET in .env}
     depends_on:
       fake-oauth:

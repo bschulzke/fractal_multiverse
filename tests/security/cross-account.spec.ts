@@ -21,7 +21,9 @@ test("another user gets 404 for every key, tree and node operation on data that 
   expect(child.status, `A adding a custom node: got ${describe(child)}`).toBe(201);
   const aNode = (child.json as NodeDto).id;
   const bTree = await mustCreateTree(b.api, { depth: 2 });
-  await seedJobs(a.id, ['Queued', 'Done']);
+  // Finished jobs only: a queued one would be claimed by the generation worker
+  // and change A's rows on its own, whatever B does.
+  await seedJobs(a.id, ['Done', 'Failed']);
   const before = await accountSnapshot(a.id);
 
   const failures: string[] = [];

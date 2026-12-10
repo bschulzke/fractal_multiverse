@@ -172,20 +172,22 @@ test('activatedAt is set by the first valid key and not changed by a replacement
   expect((await userById(session.id))!.ActivatedAt).toEqual(activatedAt);
 });
 
-test("deleting a key removes it and cancels that user's queued generation jobs, and no one else's", async ({ browser }) => {
+// Cancelling real queued and running jobs, and another user's carrying on, is
+// tested with live generation in generation.spec.ts ("deleting a key stops all
+// of that user's generation …"). Jobs inserted here as Queued would be
+// claimed by the generation worker before the delete, so only finished jobs
+// are seeded.
+test("deleting a key removes it and leaves that user's finished generation jobs as they were", async ({ browser }) => {
   const session = await signIn(browser);
-  const bystander = await signIn(browser);
   await registerKey(session, await newValidKey());
-  const jobs = await seedJobs(session.id, ['Queued', 'Queued', 'Done', 'Failed']);
-  const otherJobs = await seedJobs(bystander.id, ['Queued']);
+  const jobs = await seedJobs(session.id, ['Done', 'Failed', 'Cancelled']);
 
   const res = await session.api.deleteKey(session.id);
   expectStatus(res, 204, 'deleting the key');
 
   expect(await apiKeyOf(session.id), 'the api_keys row is gone').toBeUndefined();
   const statuses = (await jobStatuses(jobs)).map((s) => s.toLowerCase());
-  expect(statuses, 'queued jobs cancelled; finished jobs untouched').toEqual(['cancelled', 'cancelled', 'done', 'failed']);
-  expect((await jobStatuses(otherJobs)).map((s) => s.toLowerCase()), "another user's queued job").toEqual(['queued']);
+  expect(statuses, 'finished jobs untouched').toEqual(['done', 'failed', 'cancelled']);
   expectStatus(await session.api.getKey(session.id), 404, 'reading the key after deleting it');
 });
 

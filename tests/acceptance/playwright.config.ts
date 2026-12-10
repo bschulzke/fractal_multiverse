@@ -18,13 +18,15 @@ export default defineConfig({
   retries: 0,
   forbidOnly: true,
   reporter: [['list'], ['json', { outputFile: process.env.RESULTS_FILE ?? 'results/results.json' }]],
-  // Two passes, run one after the other by scripts/run-all.mjs. The
+  // Three passes, run one after the other by scripts/run-all.mjs. The
   // production-startup tests start and remove app containers; on a Linux
   // runner that changes the host's network interfaces, and Chromium aborts
   // navigations in flight with net::ERR_NETWORK_CHANGED. So no browser test
-  // runs while they do.
+  // runs while they do. The app-restart tests kill and restart the app
+  // container itself, so nothing else may run while they do either.
   projects: [
-    { name: 'stack', testIgnore: ['**/production-safety.spec.ts'] },
+    { name: 'stack', testIgnore: ['**/production-safety.spec.ts', '**/generation-restart.spec.ts'] },
+    { name: 'app-restart', testMatch: ['acceptance/generation-restart.spec.ts'] },
     { name: 'production-startup', testMatch: ['security/production-safety.spec.ts'] },
   ],
   use: {

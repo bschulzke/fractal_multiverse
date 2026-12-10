@@ -1,0 +1,49 @@
+{
+  "description": "The generation tool is called with three children; the second has timeOffset \"five years later\", a string instead of a number. Malformed: must be rejected (and retried once). Its text carries the marker RAWMARK, so a test can check that none of it is stored or shown to the user.",
+  "source": "hand-written: a model ignoring the schema's number type can't be produced on demand",
+  "status": 200,
+  "body": {
+    "id": "msg_fixture_template",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "toolu_fixture_01",
+        "name": "record_children",
+        "input": {
+          "children": [
+            {
+              "title": "RAWMARK alternate 1: the council splits the vote",
+              "summary": "RAWMARK synthetic summary 1. The fixture town council splits on the bridge vote and the project stalls.",
+              "timeLabel": "Year 1",
+              "timeOffset": 1,
+              "divergence": "RAWMARK the vote splits differently (1)"
+            },
+            {
+              "title": "RAWMARK alternate 2: the council splits the vote",
+              "summary": "RAWMARK synthetic summary 2. The fixture town council splits on the bridge vote and the project stalls.",
+              "timeLabel": "Year 2",
+              "timeOffset": "five years later",
+              "divergence": "RAWMARK the vote splits differently (2)"
+            },
+            {
+              "title": "RAWMARK alternate 3: the council splits the vote",
+              "summary": "RAWMARK synthetic summary 3. The fixture town council splits on the bridge vote and the project stalls.",
+              "timeLabel": "Year 3",
+              "timeOffset": 3,
+              "divergence": "RAWMARK the vote splits differently (3)"
+            }
+          ]
+        }
+      }
+    ],
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "usage": {
+      "input_tokens": 900,
+      "output_tokens": 600
+    }
+  }
+}

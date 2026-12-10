@@ -1,0 +1,23 @@
+{
+  "description": "The model answers in plain text that looks like the children as JSON, and never calls the tool (end_turn). The app must not parse children out of text. Malformed: must be rejected (and retried once). Its text carries the marker RAWMARK, so a test can check that none of it is stored or shown to the user.",
+  "source": "hand-written: models rarely ignore a forced tool, so this can't be recorded reliably",
+  "status": 200,
+  "body": {
+    "id": "msg_fixture_template",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "content": [
+      {
+        "type": "text",
+        "text": "Here are the children: {\"children\": [{\"title\": \"RAWMARK alternate 1: the council splits the vote\", \"summary\": \"RAWMARK synthetic summary 1. The fixture town council splits on the bridge vote and the project stalls.\", \"timeLabel\": \"Year 1\", \"timeOffset\": 1, \"divergence\": \"RAWMARK the vote splits differently (1)\"}, {\"title\": \"RAWMARK alternate 2: the council splits the vote\", \"summary\": \"RAWMARK synthetic summary 2. The fixture town council splits on the bridge vote and the project stalls.\", \"timeLabel\": \"Year 2\", \"timeOffset\": 2, \"divergence\": \"RAWMARK the vote splits differently (2)\"}, {\"title\": \"RAWMARK alternate 3: the council splits the vote\", \"summary\": \"RAWMARK synthetic summary 3. The fixture town council splits on the bridge vote and the project stalls.\", \"timeLabel\": \"Year 3\", \"timeOffset\": 3, \"divergence\": \"RAWMARK the vote splits differently (3)\"}]}"
+      }
+    ],
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "usage": {
+      "input_tokens": 900,
+      "output_tokens": 600
+    }
+  }
+}

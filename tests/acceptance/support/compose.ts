@@ -92,3 +92,29 @@ export async function startProductionApp(
   }
   return { exited: exitedOnItsOwn, exitCode: exitedOnItsOwn ? exitCode : null, healthy, output, responses };
 }
+
+/**
+ * Kills the running app container at once (SIGKILL: no graceful shutdown, so
+ * a job in progress is abandoned exactly as in a crash). Only for the
+ * app-restart project, which runs alone (playwright.config.ts).
+ */
+export async function killApp(): Promise<void> {
+  await exec('docker', [...composeArgs(COMPOSE_FILES), 'kill', '-s', 'SIGKILL', 'app'], { timeout: 60_000 });
+}
+
+/** Starts the app container again and waits until /api/health answers 200 through Caddy. */
+export async function startAppAndWait(healthUrl: string, timeoutMs = 120_000): Promise<number> {
+  const started = Date.now();
+  await exec('docker', [...composeArgs(COMPOSE_FILES), 'start', 'app'], { timeout: 60_000 });
+  const deadline = started + timeoutMs;
+  while (Date.now() < deadline) {
+    try {
+      const { stdout } = await exec('curl', ['-sk', '-o', '/dev/null', '-w', '%{http_code}', healthUrl], { timeout: 10_000 });
+      if (stdout.trim() === '200') return Date.now() - started;
+    } catch {
+      // not up yet
+    }
+    await new Promise((r) => setTimeout(r, 1_000));
+  }
+  throw new Error(`The app didn't serve ${healthUrl} within ${timeoutMs / 1000} s of restarting`);
+}
