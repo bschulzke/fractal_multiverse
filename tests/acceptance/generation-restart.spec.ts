@@ -35,7 +35,8 @@ import { ApiClient } from './support/api.ts';
 import { expect, test } from './support/test.ts';
 import { getTree, mustCreateTree, nodeCountOf, nodeRowsOf, type TreeDto } from './support/trees.ts';
 
-test.describe.configure({ mode: 'serial' });
+// One worker (scripts/run-all.mjs) runs these one at a time; each test runs
+// and reports on its own, even after another fails.
 
 /** After a restart: waits for the abandoned work to resolve, then checks the tree is whole and its status visible. */
 async function afterRestartProblems(api: ApiClient, userId: string, tree: TreeDto, b: number, d: number): Promise<string[]> {
