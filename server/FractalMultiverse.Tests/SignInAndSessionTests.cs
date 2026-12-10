@@ -72,6 +72,47 @@ public class SignInAndSessionTests(AppHost app) : IClassFixture<AppHost>
         Assert.DoesNotContain(Http.SetCookies(res), c => c.StartsWith("__Host-fm_session=", StringComparison.Ordinal));
     }
 
+    private sealed class FixedClock(DateTimeOffset now) : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = now;
+
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    /// <summary>Now, to the microsecond Postgres stores.</summary>
+    private static DateTimeOffset Microseconds(DateTimeOffset t) => new(t.Ticks - (t.Ticks % 10), t.Offset);
+
+    [Fact]
+    public async Task ASessionIsRefusedAtTheMomentItExpires()
+    {
+        var clock = new FixedClock(Microseconds(DateTimeOffset.UtcNow));
+        await using var factory = app.Create(new Dictionary<string, string?>(), s => s.AddSingleton<TimeProvider>(clock));
+        var user = await app.SignInAsync(factory);
+        Assert.Equal(HttpStatusCode.OK, await MeStatusAsync(user.Client));
+
+        await using (var ctx = app.NewContext())
+        {
+            await ctx.Sessions.Where(s => s.UserId == user.Id).ExecuteUpdateAsync(s => s.SetProperty(x => x.ExpiresAt, clock.Now), Ct);
+        }
+
+        Assert.Equal(HttpStatusCode.Unauthorized, await MeStatusAsync(user.Client));
+    }
+
+    [Fact]
+    public async Task UsingASessionDoesNotExtendIt()
+    {
+        var clock = new FixedClock(Microseconds(DateTimeOffset.UtcNow));
+        await using var factory = app.Create(new Dictionary<string, string?>(), s => s.AddSingleton<TimeProvider>(clock));
+        var user = await app.SignInAsync(factory);
+
+        // Past half of the 14 days, when a sliding session would be renewed.
+        clock.Now += TimeSpan.FromDays(8);
+        using var res = await user.Client.GetAsync(U("/api/me"), Ct);
+
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        Assert.DoesNotContain(Http.SetCookies(res), c => c.StartsWith("__Host-fm_session=", StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task ARevokedSessionIsRefused()
     {

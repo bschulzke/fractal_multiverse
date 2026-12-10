@@ -175,6 +175,58 @@ public class TreeRequestsTests
         { "timeStep", null }, { "timeStep", 0 }, { "timeStep", -1 }, { "timeStep", 1001 }, { "timeStep", "1" },
     };
 
+    public static TheoryData<string, object?, string> FieldMessages => new()
+    {
+        { "seed", null, "Seed is required." },
+        { "seed", " ", "Seed can't be empty." },
+        { "breadth", 0, "Breadth must be a whole number from 1 to 5." },
+        { "depth", 6, "Depth must be a whole number from 1 to 5." },
+        { "tone", 101, "Tone must be a whole number from 0 to 100." },
+        { "timeMode", "weekly", "Time mode must be one of: fixed, adaptive." },
+        { "generationMode", null, "Generation mode is required." },
+        { "timeStep", null, "Time step is required for this time mode." },
+        { "timeStep", 1001, "Time step must be more than 0 and at most 1000 years." },
+    };
+
+    [Theory]
+    [MemberData(nameof(FieldMessages))]
+    public void EachInvalidFieldNamesItselfInTheMessage(string field, object? value, string message)
+    {
+        var parsed = Parse(b => { if (value is null) { b.Remove(field); } else { b[field] = value; } });
+        Assert.Equal(message, parsed.Error);
+    }
+
+    [Theory]
+    [InlineData("minJump", "Minimum jump is required for this time mode.")]
+    [InlineData("maxJump", "Maximum jump is required for this time mode.")]
+    public void AdaptiveModeNamesTheMissingJump(string missing, string message)
+    {
+        var parsed = Parse(b => { b["timeMode"] = "adaptive"; b["minJump"] = 1; b["maxJump"] = 2; b.Remove(missing); });
+        Assert.Equal(message, parsed.Error);
+    }
+
+    [Fact]
+    public void AMinimumJumpEqualToTheMaximumIsAccepted()
+    {
+        var parsed = Parse(b => { b["timeMode"] = "adaptive"; b["minJump"] = 3; b["maxJump"] = 3; });
+        Assert.Equal((3.0, 3.0), (parsed.Value!.MinJump, parsed.Value.MaxJump));
+    }
+
+    [Fact]
+    public void ATimeStepOfExactly1000YearsIsAccepted() =>
+        Assert.Equal(1000, Parse(b => b["timeStep"] = 1000).Value!.TimeStep);
+
+    [Fact]
+    public void WithSeveralProblemsTheFirstFieldsMessageIsGiven() =>
+        Assert.Equal("Title is required.", Parse(b => { b.Remove("title"); b["breadth"] = 9; }).Error);
+
+    [Fact]
+    public void ACustomNodeWithOnlyATitleGetsBlankTextAndTheParentsTime()
+    {
+        var node = TreeRequests.ParseCustomNode(Json(new { title = "Only a title" })).Value!;
+        Assert.Equal(("Only a title", "", "", "", (double?)null), (node.Title, node.Summary, node.TimeLabel, node.Divergence, node.TimeOffset));
+    }
+
     [Theory]
     [MemberData(nameof(InvalidFields))]
     public void EachInvalidFieldIsRefusedWithAMessage(string field, object? value)

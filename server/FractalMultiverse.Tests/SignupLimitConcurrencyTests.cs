@@ -63,6 +63,29 @@ public class SignupLimitConcurrencyTests
     }
 
     [Fact]
+    public async Task ASignupExactlyOneDayOldNoLongerCounts()
+    {
+        await using var db = await SchemaDatabase.CreateAsync();
+        var ct = TestContext.Current.CancellationToken;
+        var ip = IPAddress.Parse("198.19.2.1");
+        var start = new DateTimeOffset(2026, 3, 1, 9, 0, 0, TimeSpan.Zero);
+        var clock = new MovableClock(start);
+        async Task<SignInOutcome> SignUpAsync(string id)
+        {
+            await using var ctx = db.NewContext();
+            return (await new AccountService(ctx, Hasher, clock).SignInAsync(AuthProvider.GitHub, id, $"{id}@example.test", ip, ct)).Outcome;
+        }
+        foreach (var id in new[] { "edge-1", "edge-2", "edge-3" })
+        {
+            Assert.Equal(SignInOutcome.SignedIn, await SignUpAsync(id));
+        }
+
+        clock.Now = start + AccountService.SignupWindow;
+
+        Assert.Equal(SignInOutcome.SignedIn, await SignUpAsync("edge-4"));
+    }
+
+    [Fact]
     public async Task TheAllowanceComesBackOneDayAfterEachSignupAndNotBefore()
     {
         await using var db = await SchemaDatabase.CreateAsync();
