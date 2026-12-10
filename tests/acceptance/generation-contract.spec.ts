@@ -32,7 +32,7 @@ import { addChild, mustCreateTree, nodeCountOf, seedOf, type Model, type TreeSet
 
 const includesAll = (text: string, parts: string[]) => parts.filter((p) => !text.includes(p));
 
-test('every generation call forces the record_children tool, whose schema asks for exactly the children wanted with SPEC.md’s field limits, and sets a bounded max_tokens', async ({ browser }) => {
+test('every generation call offers the strict record_children tool with tool_choice auto, low effort and no settings the newest models refuse, and asks in its text for exactly the children wanted', async ({ browser }) => {
   const { s, key } = await userWithKey(browser);
   await scriptMessages(key, [], childrenAnswer(3, 'schema3'));
   const tree = await mustCreateTree(s.api, { breadth: 3, depth: 2 });
@@ -42,7 +42,7 @@ test('every generation call forces the record_children tool, whose schema asks f
   expect(calls.length).toBe(4);
   expect(calls.flatMap((c, i) => requestContractProblems(c, 3, `call ${i + 1} (breadth 3)`))).toEqual([]);
 
-  // A different breadth changes the number asked for, in the schema and in the text.
+  // A different breadth changes the number asked for in the text.
   await scriptMessages(key, [], childrenAnswer(5, 'schema5'));
   const wide = await mustCreateTree(s.api, { breadth: 5, depth: 1 });
   expect(acceptedProblems(await startGeneration(s.api, wide.id), fullSize(5, 1), 'starting a breadth-5 tree')).toEqual([]);

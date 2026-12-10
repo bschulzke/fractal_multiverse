@@ -7,18 +7,21 @@ import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { createFakeAnthropic, loadFixtures } from './server.mjs';
-import { checkRequest, checkResponse } from './shape.mjs';
+import { MODELS } from './server.mjs';
+import { checkRequest, checkResponse, MODEL_RULES } from './shape.mjs';
 
 const FIXTURES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../fixtures/claude');
 const VERSION = { 'anthropic-version': '2023-06-01' };
 
+// The shape the 5.5 models accept: tool_choice auto, a strict tool, an effort level.
 const goodRequest = () => ({
   model: 'claude-sonnet-5-5',
-  max_tokens: 1024,
-  system: 'You write alternate histories.',
+  max_tokens: 4096,
+  system: 'You write alternate histories. Answer by calling record_answer.',
   messages: [{ role: 'user', content: 'Seed: the fixture town council votes on a bridge.' }],
-  tools: [{ name: 'record_answer', description: 'Record the answer.', input_schema: { type: 'object', properties: { answer: { type: 'string' } } } }],
-  tool_choice: { type: 'tool', name: 'record_answer' },
+  tools: [{ name: 'record_answer', description: 'Record the answer.', strict: true, input_schema: { type: 'object', properties: { answer: { type: 'string' } }, required: ['answer'], additionalProperties: false } }],
+  tool_choice: { type: 'auto' },
+  output_config: { effort: 'low' },
 });
 
 describe('fixtures in tests/fixtures/claude', () => {
@@ -37,7 +40,7 @@ describe('fixtures in tests/fixtures/claude', () => {
 });
 
 describe('checkRequest', () => {
-  test('accepts a well-formed forced tool call', () => {
+  test('accepts a well-formed strict tool call with tool_choice auto', () => {
     assert.deepEqual(checkRequest(goodRequest()), []);
   });
 
@@ -49,8 +52,8 @@ describe('checkRequest', () => {
     ['a system role inside messages', (r) => r.messages.push({ role: 'system', content: 'x' }), /role/],
     ['an empty message', (r) => (r.messages[0].content = ''), /must not be empty/],
     ['a tool without an object schema', (r) => (r.tools[0].input_schema = { type: 'array' }), /input_schema/],
-    ['a tool name with spaces', (r) => ((r.tools[0].name = 'record answer'), (r.tool_choice.name = 'record answer')), /name must match/],
-    ['tool_choice naming a tool that is not there', (r) => (r.tool_choice.name = 'other'), /not in tools/],
+    ['a tool name with spaces', (r) => (r.tools[0].name = 'record answer'), /name must match/],
+    ['tool_choice naming a tool that is not there', (r) => ((r.model = 'claude-sonnet-5-1'), (r.tool_choice = { type: 'tool', name: 'other' })), /not in tools/],
     ['temperature above 1', (r) => (r.temperature = 1.5), /temperature/],
     ['streaming', (r) => (r.stream = true), /does not stream/],
   ]) {
@@ -61,6 +64,59 @@ describe('checkRequest', () => {
       assert.ok(problems.some((p) => problem.test(p)), `expected ${problem}, got ${JSON.stringify(problems)}`);
     });
   }
+});
+
+describe('rules that depend on the model', () => {
+  const forced = (model) => ({ ...goodRequest(), model, tool_choice: { type: 'tool', name: 'record_answer' } });
+
+  test('every model the fake serves has an entry in MODEL_RULES', () => {
+    assert.deepEqual(MODELS.map((m) => m.id).filter((id) => !MODEL_RULES[id]), []);
+  });
+
+  test('Opus 5.5 and Sonnet 5.5 refuse a forced tool call with the real API\'s message; Haiku 5.5 and older models accept it', () => {
+    for (const model of ['claude-opus-5-5', 'claude-sonnet-5-5']) {
+      assert.deepEqual(checkRequest(forced(model)), ['tool_choice: type "tool" and "any" are not supported for this model.']);
+      assert.deepEqual(checkRequest({ ...forced(model), tool_choice: { type: 'any' } }), ['tool_choice: type "tool" and "any" are not supported for this model.']);
+    }
+    assert.deepEqual(checkRequest(forced('claude-haiku-5-5')), []);
+    assert.deepEqual(checkRequest(forced('claude-sonnet-5-1')), []);
+  });
+
+  test('the 5.5 models refuse temperature, top_p and top_k; older models accept them', () => {
+    for (const k of ['temperature', 'top_p', 'top_k']) {
+      for (const model of ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5']) {
+        assert.ok(checkRequest({ ...goodRequest(), model, [k]: k === 'top_k' ? 5 : 0.5 }).some((p) => p.startsWith(`${k}: sampling parameters`)), `${model} ${k}`);
+      }
+      assert.deepEqual(checkRequest({ ...goodRequest(), model: 'claude-opus-5-1', [k]: k === 'top_k' ? 5 : 0.5 }), []);
+    }
+  });
+
+  test('the 5.5 models refuse a conversation that ends with an assistant turn (prefill)', () => {
+    const r = { ...goodRequest(), messages: [...goodRequest().messages, { role: 'assistant', content: '{"answer":' }] };
+    assert.ok(checkRequest(r).some((p) => /does not support assistant message prefill/.test(p)));
+    assert.deepEqual(checkRequest({ ...r, model: 'claude-haiku-5-0' }), []);
+  });
+
+  for (const [what, change, problem] of [
+    ['an object without additionalProperties: false', (s) => delete s.additionalProperties, /additionalProperties: false on every object/],
+    ['a nested object without additionalProperties: false', (s) => (s.properties.answer = { type: 'object', properties: {} }), /properties\.answer: strict tool schemas need additionalProperties/],
+    ['maxLength', (s) => (s.properties.answer.maxLength = 120), /answer\.maxLength: not supported/],
+    ['minItems above 1', (s) => (s.properties.list = { type: 'array', items: { type: 'string' }, minItems: 3 }), /list\.minItems: a strict tool's schema supports only 0 or 1/],
+    ['maxItems', (s) => (s.properties.list = { type: 'array', items: { type: 'string' }, maxItems: 3 }), /list\.maxItems: not supported/],
+  ]) {
+    test(`a strict tool's schema can't have ${what}`, () => {
+      const r = goodRequest();
+      change(r.tools[0].input_schema);
+      assert.ok(checkRequest(r).some((p) => problem.test(p)), JSON.stringify(checkRequest(r)));
+      r.tools[0].strict = false;
+      assert.ok(!checkRequest(r).some((p) => problem.test(p)), 'the rule applies to strict tools only');
+    });
+  }
+
+  test('output_config takes an effort level and nothing unknown', () => {
+    assert.ok(checkRequest({ ...goodRequest(), output_config: { effort: 'minimal' } }).some((p) => /effort must be one of/.test(p)));
+    assert.ok(checkRequest({ ...goodRequest(), output_config: { effort: 'low', budget: 1 } }).some((p) => /output_config\.budget: Extra inputs/.test(p)));
+  });
 });
 
 describe('checkResponse', () => {
