@@ -67,6 +67,14 @@ All three were fixed. The PR also added the dependency policy check, which uses 
 - CodeQL flagged a new test client that switched off certificate checks. It now trusts the test stack's own certificate authority.
 - The test-writer flagged a risk itself: once a worker exists, the production-config containers that some tests start could call the real Claude API. Those tests now refuse to start while any job is waiting.
 
+**An approved contract that couldn't work in production** ([#37](https://github.com/bschulzke/fractal_multiverse/pull/37)). The Phase 2 implementer stopped before writing any code. The contract I had reviewed and approved forced Claude to call a tool, and Claude Opus 5.5 and Sonnet 5.5 refuse that. Those are the models the contract made the app pick, so every Sonnet or Opus tree would have failed in production while CI stayed green.
+
+CI couldn't catch it for two reasons: the fake Claude applied one set of rules to every model, and the weekly real-API check only tried Haiku. The fix addressed the whole category, not just this case:
+
+- The contract was changed to the request shape Anthropic documents for these models.
+- The fake now holds a table of what each model refuses.
+- The weekly check tests the newest model of every family against that table, and fails on a model with no entry.
+
 ## What the proof doesn't cover
 
 - **Mutation testing runs only the server's own tests.** The acceptance and security suites aren't part of the score, because rebuilding the stack for each planted bug would take hours. `Program.cs`, the database mapping and the test-only endpoints are left out.
