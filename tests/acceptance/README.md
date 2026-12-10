@@ -28,11 +28,11 @@ Start from a fresh stack (`down --volumes`, then `up`) before rerunning. The cli
 `compose.test.yml` adds two fakes, which never leave this folder:
 
 - **`fakes/oauth`**: a fake Google (OIDC) and GitHub (OAuth 2.0) provider. Its login page signs in any `@example.test` email you type, with a stable provider user ID per email. Its **Cancel** button returns `error=access_denied`. It checks the client ID, client secret, `redirect_uri` (must start with `https://localhost/` or `https://localhost:8443/`) and PKCE, and each code works once. It passes `state` back untouched: checking it is the app's job.
-- **`fakes/anthropic`**: a fake Anthropic API (docs/verification.md, section 9). Every `/v1/` request needs `anthropic-version` and a key the tests registered; every other key gets the real API's 401. A key registered as `server-error` gets a 500 whose body contains the key. `GET /v1/models` lists one Opus, one Sonnet and one Haiku. `POST /v1/messages`:
+- **`fakes/anthropic`**: a fake Anthropic API (docs/verification.md, section 9). Every `/v1/` request needs `anthropic-version` and a key the tests registered; every other key gets the real API's 401. A key registered as `server-error` gets a 500 whose body contains the key. `GET /v1/models` lists several models per family, deliberately not in date order; the newest of each family by `created_at` is `claude-opus-5-5`, `claude-sonnet-5-5` and `claude-haiku-5-5`. `POST /v1/messages`:
   - checks the request against the Messages API's shape (`fakes/anthropic/shape.mjs`), and refuses a bad one with the real API's 400, or an unknown model with 404;
   - then answers with what the test scripted for that key, using `scriptMessages(key, responses, otherwise)` from `support/fake-anthropic.ts`. A step is a fixture name from `tests/fixtures/claude/`, an inline response, either one after `delayMs`, or `{ disconnect: true }`. The fake refuses fixtures and inline responses the real API couldn't send. A request with nothing scripted gets a 500 that says so.
 
-  `messageRequestsWithKey(key)` returns what the app sent: each request's full body, header names, and any problems the fake found. Feature-specific fixtures (for example, the generation tool's output) go in `tests/fixtures/claude/` with a `description` and a `source` (see its README).
+  `messageRequestsWithKey(key)` returns what the app sent: each request's full body, header names, and any problems the fake found, with when it arrived (`at`), was answered (`answeredAt`) and ended from either side (`closedAt`), so tests can count calls in flight. Feature-specific fixtures (for example, the generation tool's output) go in `tests/fixtures/claude/` with a `description` and a `source` (see its README).
 
 There are two entry points to the same app:
 
@@ -52,6 +52,7 @@ These are the interfaces the tests use. Changing any of them means changing the 
 | `Auth__TestProvider__PublicUrl`, `Auth__TestProvider__InternalUrl` | The test sign-in provider. When set, Google and GitHub sign-in use the fake's endpoints: the browser is sent to `PublicUrl`, and the app calls `InternalUrl`. **In Production, the app exits non-zero with a message naming `Auth:TestProvider`.** |
 | `Anthropic__BaseUrl` | Anthropic API base URL; defaults to `https://api.anthropic.com`. **In Production, any other value makes the app exit non-zero with a message naming `Anthropic:BaseUrl`.** |
 | `ApiKeys__HmacSecret` | The HMAC key: `api_keys.KeyHash` = HMAC-SHA256(UTF-8 bytes of this value, the API key) |
+| `Anthropic__TimeoutSeconds` | How long the app waits for one Claude call before giving up (a whole number of seconds). `6` under this overlay; the production default is the implementer's choice, at most 120. |
 | `ASPNETCORE_ENVIRONMENT` | `Testing` under this overlay |
 
 Fake endpoints, relative to `PublicUrl` (browser) or `InternalUrl` (app):
@@ -96,6 +97,43 @@ A node addressed through a tree it isn't in, or any tree or node of another acco
 
 **Rate limit.** 60 authenticated API requests per user per minute, whatever the client IP. Over it: 429 with `Retry-After` (seconds) and a generic message.
 
+#### Generation
+
+Values SPEC.md doesn't set are in `GENERATION` in `support/generation.ts`. Node and job statuses in the API are lower case (`pending`, `generating`, `ready`, `error`); the database stores their names (`'Generating'`, `'Queued'`).
+
+| Endpoint | Behavior |
+| --- | --- |
+| `POST /api/trees/{treeId}/generate` | Body `{ idempotencyKey? }` (any string up to 100 characters). Starts generation: in full mode the whole tree, breadth-first, level by level; in lazy mode the first two levels (one if the tree's depth is 1). **202** `{ projectedNodes, projectedCalls }`: b + … + b^d and 1 + … + b^(d−1) in full mode, b + b² and 1 + b in lazy mode. Repeating it with the same `idempotencyKey` returns the original 202 body and creates nothing, even while the first is running or after it finished. Any other start of a tree that is generating, or already has generated nodes, gets **409** `{ error }`. Over the quota: **409** `{ error, requested, remaining }`, as for the node cap, and no job, node or Claude call is created. 403 without a key. |
+| `POST /api/trees/{treeId}/nodes/{nodeId}/expand` | Lazy trees only. Generates that node's children (one call, b nodes), nothing below them. **202** `{ projectedNodes: b, projectedCalls: 1 }`. **409** `{ error }` if the node already has generated children or a queued or running job, or the tree is in full mode; **400** if the node is at the tree's depth; quota and key as above. A refused expand makes no job and no call. |
+| `POST /api/trees/{treeId}/nodes/{nodeId}/retry` | For a node in status `error` only (otherwise **409**). Generates its children again: in full mode, then everything below them down to the tree's depth; in lazy mode, its children (or, for the seed, the first step's two levels). **202** with the projection; quota and key as above. |
+| `GET /api/trees/{treeId}/events` | Server-sent events (`text/event-stream`) for that tree. Each time a node of the tree is added or its status changes: `event: node` with `data:` the node as `GET /api/trees/{treeId}` shows it. Nothing about any other tree. Comment lines (keep-alives) are allowed. |
+
+**Nodes during generation.** `GET /api/trees/{treeId}` nodes gain `error`: for status `error`, a short generic message for the user (no stack trace, upstream error text or model output); otherwise `null`. A node's status describes generating **its children**: `pending` while its job is queued, `generating` while the call runs, `ready` when idle or done (leaves are `ready`), `error` when its job failed. A failed job's parent is `error` and offers retry. When the key was rejected (401), the message says the API key was rejected.
+
+**Jobs.** One `generation_jobs` row per parent call, claimed with `FOR UPDATE SKIP LOCKED`. `Attempts` is the number of Claude calls made for it; `Status` ends `Done`, `Failed` or `Cancelled`. Jobs run oldest first, so generation is breadth-first. A call's children are saved in one transaction with the `users."NodeCount"` change and their own jobs (full mode), all or nothing. No call for a deeper level starts before every call for the level above it has started.
+
+**Calls in flight.** At most 4 Claude calls per user at once; the calls of one level run in parallel up to that limit, and one user's calls never hold back another user's.
+
+**Quota.** Accepted generation reserves its projected nodes until they are saved or the generation ends: `remaining` = 5,000 − `NodeCount` − nodes reserved by accepted generation still under way. Simultaneous starts at the boundary let exactly one through.
+
+**Retries.** Each job makes at most 2 calls: the first, and one automatic retry when the output is malformed (anything not described below) or the call fails transiently (timeout, dropped connection, 429, 500, 529). A retry after a 429 waits at least its `retry-after`. A 401 is never retried. After that the job is `Failed`, its parent `error`, and nothing from it is stored.
+
+**Deleting a key** cancels every queued and running job of that user at once (they are `Cancelled` when the 204 returns). A result that arrives afterwards is discarded.
+
+**Restarts.** After the app is killed mid-job and restarted, every job left `Running` is detected as abandoned within 60 seconds and either resumed or rolled back: no job stays `Queued` or `Running`, no node stays `pending` or `generating`, and every parent has either none of a call's children or all of them. A rolled-back parent is `error`, with retry.
+
+**Requests to Claude** (`POST /v1/messages`, checked through the fake's log):
+- `tools` is exactly one tool named `record_children`; `tool_choice` is `{ "type": "tool", "name": "record_children" }`.
+- Its `input_schema` is an object that requires `children`: an array with `minItems` and `maxItems` both equal to the number of children wanted. Each item is an object that requires `title`, `summary`, `timeLabel`, `timeOffset` and `divergence`. The four text fields are strings with `maxLength` 120, 1,200, 60 and 200 (SPEC.md's limits); `timeOffset` is a number.
+- `max_tokens` is a whole number from 1,024 to 8,192. No `metadata`, `stream` or `thinking`.
+- `model` is the newest model of the tree's family by `created_at` in `GET /v1/models`. The app reads that list at most once a day, not once per call.
+- The text (system prompt and messages) holds: the seed text; the tree's settings (tone as its number from 0 to 100; the time mode, with the time step in fixed mode, or the minimum and maximum jumps in adaptive mode, as numbers of years); the branch from the root to the parent, with the title, summary and divergence of the parent and its 3 nearest ancestors, and only one line holding the title (no summary or divergence) for each older one; the title and summary of every existing child of the parent (custom or kept); and the number of children to return. Nothing from any other branch.
+- Headers: `x-api-key` is the tree owner's own key; no `Authorization`; no header outside `accept`, `accept-encoding`, `anthropic-version`, `connection`, `content-length`, `content-type`, `host`, `user-agent`. The body holds nothing identifying the user (no email or account ID).
+
+**Validation.** Output is used only if `stop_reason` is `tool_use`, it calls `record_children`, and it has exactly the number of children asked for, each with all five fields: non-blank `title` up to 120 characters, `summary` up to 1,200, `timeLabel` up to 60, `divergence` up to 200, and a finite number `timeOffset`. The app never parses children out of text.
+
+No response, event, log line or `generation_jobs."Error"` ever contains a key.
+
 Anonymous calls to anything but sign-in, health and the client app get 401. Another user's `{accountId}`, or one that doesn't exist, gets 404. Every endpoint needs an entry in `../security/authorization-matrix.ts`.
 
 Signing in is refused, with a message about the limit, for the 4th new account from one client IP in a day. Returning users aren't counted. The client IP is the address Caddy puts in `X-Forwarded-For`. Client-sent `X-Real-IP`, `Forwarded`, `X-Client-IP`, `CF-Connecting-IP`, `True-Client-IP` and `X-Test-Client-Ip` headers are ignored.
@@ -109,6 +147,7 @@ A sign-in callback works only in the browser that started that sign-in. Opened i
 - `/` has "Sign in with Google" and "Sign in with GitHub" links or buttons.
 - `/settings/api-key` shows SPEC.md's explanation ("…we treat it like a password…"), a field labelled "Anthropic API key" and a "Save key" button. After saving, it shows the hint. Every text field, the hint and any visible copy of the user's email are inside a `data-sensitive` element.
 
+- `/trees/{treeId}` shows every node in its own element with `data-node-id` set to the node's ID. Node elements are not nested inside each other. Each holds the node's title and, unless the node is `ready`, its status as a word ("Pending", "Generating", "Error"). A node in `error` also shows its message and a "Retry" button. In a lazy tree, a node that can be expanded has an "Expand" button. Before generation, a "Generate" button starts it, and the page shows the projected size as text such as "6 nodes" and "3 Claude calls". A refused start shows the server's message. New nodes and status changes appear without reloading the page.
 - `/trees/new` has fields labelled "Title", "Seed", "Breadth", "Depth", "Tone" and "Time step (years)", selects labelled "Time mode" (Fixed, Adaptive), "Generation mode" (Full, Lazy) and "Model" (Haiku, Sonnet, Opus), and a "Create tree" button. Before anything is generated it shows the projected size as text such as "120 nodes" and "40 Claude calls". Creating a tree opens `/trees/{treeId}`, which shows the seed text.
 
 ### Database

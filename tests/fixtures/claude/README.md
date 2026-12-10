@@ -39,4 +39,17 @@ The fake replaces a 200 response’s `id` with a fresh one, and its `model` with
 | `server-error` | 500 | `api_error` |
 | `invalid-key` | 401 | `authentication_error` |
 
+## Generation output (malformed)
+
+Calls to the generation tool, `record_children` (`tests/acceptance/README.md`, "Generation"), that the app must reject, retry once, and never store. Each one is for a breadth-3 tree. Its text carries the marker `RAWMARK`, so tests can check that none of it is stored or shown to the user. Valid generation output is built inline by `childrenAnswer()` in `tests/acceptance/support/generation.ts`, with exactly the number of children each test asks for.
+
+| Fixture | What is wrong |
+|---|---|
+| `children-missing-field` | The second child has no `divergence` |
+| `children-title-too-long` | The first title is 121 characters (the limit is 120) |
+| `children-wrong-count` | Two children instead of three |
+| `children-timeoffset-not-number` | The second child's `timeOffset` is a string |
+| `children-text-instead-of-tool` | Plain text that looks like the children as JSON, with no tool call (`end_turn`) |
+| `children-max-tokens` | Cut off at `max_tokens` partway through the tool call: two children and the start of a third |
+
 Never put a real key, a real person’s data or anything from a real user’s tree in a fixture.

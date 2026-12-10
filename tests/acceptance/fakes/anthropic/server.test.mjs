@@ -217,11 +217,64 @@ describe('the fake server', () => {
     );
   });
 
-  test('GET /v1/models is unchanged', async () => {
+  test('GET /v1/models lists several models per family, not in date order', async () => {
     const key = newKey();
     await control('/__control/keys', { key });
     const res = await fetch(`${base}/v1/models`, { headers: { 'x-api-key': key, ...VERSION } });
     assert.equal(res.status, 200);
-    assert.deepEqual((await res.json()).data.map((m) => m.id), ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5']);
+    const { data } = await res.json();
+    const newest = {};
+    for (const family of ['haiku', 'sonnet', 'opus']) {
+      const models = data.filter((m) => m.id.includes(family));
+      assert.ok(models.length >= 2, `several ${family} models`);
+      newest[family] = [...models].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0].id;
+      assert.notEqual(models[0].id, newest[family], `the first ${family} model listed is not the newest, so list order can't stand in for created_at`);
+    }
+    assert.deepEqual(newest, { haiku: 'claude-haiku-5-5', sonnet: 'claude-sonnet-5-5', opus: 'claude-opus-5-5' });
+  });
+
+  test('every listed model is accepted by POST /v1/messages', async () => {
+    const key = newKey();
+    await control('/__control/messages', { key, otherwise: 'tool-use' });
+    const { data } = await (await fetch(`${base}/v1/models`, { headers: { 'x-api-key': key, ...VERSION } })).json();
+    for (const m of data) {
+      const r = goodRequest();
+      r.model = m.id;
+      assert.equal((await messages(key, r)).status, 200, m.id);
+    }
+  });
+
+  test('the log records when each call arrived, was answered and ended, so calls in flight can be counted', async () => {
+    const key = newKey();
+    await control('/__control/messages', { key, otherwise: { fixture: 'tool-use', delayMs: 300 } });
+    const started = Date.now();
+    await Promise.all([messages(key), messages(key), messages(key)]);
+    const log = await received(key);
+    assert.equal(log.length, 3);
+    for (const entry of log) {
+      const at = Date.parse(entry.at);
+      const answered = Date.parse(entry.answeredAt);
+      const closed = Date.parse(entry.closedAt);
+      assert.ok(at >= started - 50 && answered - at >= 280, `answered about 300 ms after arriving: ${entry.at} -> ${entry.answeredAt}`);
+      assert.ok(closed >= answered, 'ended after the answer');
+    }
+    // All three overlapped: each arrived before any was answered.
+    const lastArrival = Math.max(...log.map((e) => Date.parse(e.at)));
+    const firstAnswer = Math.min(...log.map((e) => Date.parse(e.answeredAt)));
+    assert.ok(lastArrival < firstAnswer, 'the three calls were in flight together');
+  });
+
+  test('a call the client abandons ends when the client leaves, and is never marked answered', async () => {
+    const key = newKey();
+    await control('/__control/messages', { key, otherwise: { fixture: 'tool-use', delayMs: 1_500 } });
+    await assert.rejects(
+      fetch(`${base}/v1/messages`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': key, ...VERSION }, body: JSON.stringify(goodRequest()), signal: AbortSignal.timeout(200) }),
+      (err) => err.name === 'TimeoutError',
+    );
+    await new Promise((r) => setTimeout(r, 1_800));
+    const [entry] = await received(key);
+    assert.equal(entry.answeredAt, null);
+    assert.ok(entry.closedAt, 'closedAt is set');
+    assert.ok(Date.parse(entry.closedAt) - Date.parse(entry.at) < 1_000, `ended when the client left, not after the delay: ${entry.at} -> ${entry.closedAt}`);
   });
 });
