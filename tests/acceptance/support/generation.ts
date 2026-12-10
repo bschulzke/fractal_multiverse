@@ -35,7 +35,7 @@ export const GENERATION = {
   /** How long an abandoned job may stay unresolved after the app restarts. */
   abandonedJobSeconds: 60,
   /** Request headers the app may send to the Anthropic API; nothing else identifying. */
-  allowedHeaders: ['accept', 'accept-encoding', 'anthropic-version', 'connection', 'content-length', 'content-type', 'host', 'user-agent', 'x-api-key'],
+  allowedHeaders: ['accept', 'accept-encoding', 'anthropic-version', 'connection', 'content-length', 'content-type', 'host', 'transfer-encoding', 'user-agent', 'x-api-key'],
 };
 
 /** Field limits from SPEC.md, "Limits (starting values)". */
