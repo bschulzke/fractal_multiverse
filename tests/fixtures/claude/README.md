@@ -30,7 +30,7 @@ The fake replaces a 200 response’s `id` with a fresh one, and its `model` with
 
 | Fixture | Status | What it is |
 |---|---|---|
-| `tool-use` | 200 | A forced tool call (a generic template; feature fixtures replace it) |
+| `tool-use` | 200 | A tool call (a generic template; feature fixtures replace it) |
 | `refusal` | 200 | `stop_reason: refusal`, no content |
 | `max-tokens` | 200 | Cut off at `max_tokens` partway through text, before any tool call |
 | `text-instead-of-tool` | 200 | Plain text, `end_turn`: output the app can’t use |

@@ -20,10 +20,16 @@ import { NODE_CAP, type NodeDto } from './trees.ts';
 
 /** Values SPEC.md doesn't set, proposed here (listed in the PR). Change them here and the tests follow. */
 export const GENERATION = {
-  /** The tool every generation call forces (tool_choice). */
+  /**
+   * The tool every generation call offers, marked strict, with tool_choice auto
+   * and a prompt that says to call it. Claude Opus 5.5 and Sonnet 5.5 refuse a
+   * forced tool_choice (400), so no model gets one.
+   */
   toolName: 'record_children',
-  /** max_tokens must be a whole number in this range. */
-  maxTokens: { min: 1024, max: 8192 },
+  /** output_config.effort on every call: these models think before answering, and the user pays for it with their own key. */
+  effort: 'low',
+  /** max_tokens must be a whole number in this range. It covers the model's thinking as well as its answer. */
+  maxTokens: { min: 4096, max: 32000 },
   /** Ancestors sent in full; older ones are sent as one line (SPEC.md, "Context sent with each call"). */
   ancestorsInFull: 4,
   /** Claude calls in flight at once, per user (SPEC.md, "Limits"). */
@@ -127,7 +133,11 @@ export function childrenAnswer(n: number, label = `a${++answerIds}`, delayMs = 0
         type: 'message',
         role: 'assistant',
         model: 'claude-sonnet-5-5',
-        content: [{ type: 'tool_use', id: `toolu_inline_${label.replace(/[^A-Za-z0-9_]/g, '_')}`, name: GENERATION.toolName, input: { children } }],
+        // The 5.5 models think first by default; the API leaves the thinking text out, so the block arrives empty.
+        content: [
+          { type: 'thinking', thinking: '', signature: 'sig_fixture' },
+          { type: 'tool_use', id: `toolu_inline_${label.replace(/[^A-Za-z0-9_]/g, '_')}`, name: GENERATION.toolName, input: { children } },
+        ],
         stop_reason: 'tool_use',
         stop_sequence: null,
         usage: { input_tokens: 900, output_tokens: 150 * n },
@@ -152,9 +162,15 @@ export interface ToolRequest {
   max_tokens: number;
   system?: string | { type: string; text: string }[];
   messages: { role: string; content: string | { type: string; text?: string }[] }[];
-  tools?: { name: string; description?: string; input_schema: Record<string, unknown> }[];
+  tools?: { name: string; description?: string; strict?: boolean; input_schema: Record<string, unknown> }[];
   tool_choice?: { type: string; name?: string };
+  output_config?: { effort?: string; format?: unknown };
   metadata?: unknown;
+  stream?: unknown;
+  thinking?: unknown;
+  temperature?: unknown;
+  top_p?: unknown;
+  top_k?: unknown;
 }
 
 /** All the text of a request: system prompt and every message, joined. */
@@ -185,37 +201,49 @@ export function requestContractProblems(req: ReceivedRequest, n: number, what: s
   const tools = b.tools ?? [];
   const tool = tools.find((t) => t.name === GENERATION.toolName);
   if (tools.length !== 1 || !tool) problems.push(`${what}: tools should be exactly one tool named "${GENERATION.toolName}", got ${JSON.stringify(tools.map((t) => t.name))}`);
-  if (b.tool_choice?.type !== 'tool' || b.tool_choice?.name !== GENERATION.toolName) {
-    problems.push(`${what}: tool_choice should force { type: "tool", name: "${GENERATION.toolName}" }, got ${JSON.stringify(b.tool_choice)}`);
+  if (tool && tool.strict !== true) problems.push(`${what}: the ${GENERATION.toolName} tool should be marked strict: true`);
+  if (b.tool_choice !== undefined && b.tool_choice.type !== 'auto') {
+    problems.push(`${what}: tool_choice should be { type: "auto" } (or left out): Opus 5.5 and Sonnet 5.5 refuse a forced tool call, got ${JSON.stringify(b.tool_choice)}`);
   }
+  if (!requestText(b).includes(GENERATION.toolName)) problems.push(`${what}: the prompt should tell the model to answer by calling ${GENERATION.toolName}`);
+  if (b.output_config?.effort !== GENERATION.effort) problems.push(`${what}: output_config.effort should be "${GENERATION.effort}", got ${JSON.stringify(b.output_config?.effort)}`);
   if (!Number.isInteger(b.max_tokens) || b.max_tokens < GENERATION.maxTokens.min || b.max_tokens > GENERATION.maxTokens.max) {
     problems.push(`${what}: max_tokens should be a whole number from ${GENERATION.maxTokens.min} to ${GENERATION.maxTokens.max}, got ${JSON.stringify(b.max_tokens)}`);
   }
   if (b.metadata !== undefined) problems.push(`${what}: the request carries metadata (nothing identifying may be sent)`);
+  for (const k of ['stream', 'thinking', 'temperature', 'top_p', 'top_k'] as const) {
+    if (b[k] !== undefined) problems.push(`${what}: the request sets ${k}, which the contract leaves out`);
+  }
+  if (b.messages?.at(-1)?.role !== 'user') problems.push(`${what}: the last message should be the user's (no prefilled answer)`);
   if (tool) problems.push(...schemaProblems(tool.input_schema, n).map((p) => `${what}: input_schema ${p}`));
   return problems;
 }
 
-/** The tool's input schema: { children: [n × { title, summary, timeLabel, timeOffset, divergence }] }, all required, with SPEC.md's limits. */
-export function schemaProblems(schema: Record<string, unknown>, n: number): string[] {
+/**
+ * The tool's input schema: { children: [{ title, summary, timeLabel, timeOffset, divergence }] }, every field
+ * required and every object closed (additionalProperties: false), as strict tools need. Strict schemas can't
+ * carry length limits or item counts, so the count and SPEC.md's limits go in the prompt and descriptions, and
+ * the app checks them on every answer (see Validation). `n` is kept for the callers; the count isn't in the schema.
+ */
+export function schemaProblems(schema: Record<string, unknown>, _n: number): string[] {
   const problems: string[] = [];
   const obj = (v: unknown) => (typeof v === 'object' && v !== null ? (v as Record<string, unknown>) : {});
   if (schema.type !== 'object') problems.push(`type should be "object"`);
+  if (schema.additionalProperties !== false) problems.push(`should set additionalProperties: false`);
   if (!(Array.isArray(schema.required) && schema.required.includes('children'))) problems.push(`should require "children"`);
   const children = obj(obj(schema.properties).children);
   if (children.type !== 'array') problems.push(`children.type should be "array", got ${JSON.stringify(children.type)}`);
-  if (children.minItems !== n || children.maxItems !== n) problems.push(`children should have minItems and maxItems ${n}, got ${JSON.stringify(children.minItems)} and ${JSON.stringify(children.maxItems)}`);
   const item = obj(children.items);
   if (item.type !== 'object') problems.push(`children.items.type should be "object"`);
+  if (item.additionalProperties !== false) problems.push(`children.items should set additionalProperties: false`);
   const required = Array.isArray(item.required) ? item.required : [];
   const props = obj(item.properties);
   for (const field of ['title', 'summary', 'timeLabel', 'timeOffset', 'divergence']) {
     if (!required.includes(field)) problems.push(`children.items should require "${field}"`);
   }
-  for (const [field, max] of Object.entries(FIELD_LIMITS)) {
+  for (const field of Object.keys(FIELD_LIMITS)) {
     const p = obj(props[field]);
     if (p.type !== 'string') problems.push(`${field}.type should be "string", got ${JSON.stringify(p.type)}`);
-    if (p.maxLength !== max) problems.push(`${field}.maxLength should be ${max}, got ${JSON.stringify(p.maxLength)}`);
   }
   if (obj(props.timeOffset).type !== 'number') problems.push(`timeOffset.type should be "number", got ${JSON.stringify(obj(props.timeOffset).type)}`);
   return problems;
