@@ -74,7 +74,22 @@ public class KeyedHasherTests
     {
         var hasher = new KeyedHasher(secret);
         Assert.False(hasher.IsConfigured);
-        Assert.Throws<InvalidOperationException>(() => hasher.HashApiKey("sk-ant-FIXTURE-x"));
-        Assert.Throws<InvalidOperationException>(() => hasher.HashIp(IPAddress.Loopback));
+        Assert.Equal("ApiKeys:HmacSecret is not set.", Assert.Throws<InvalidOperationException>(() => hasher.HashApiKey("sk-ant-FIXTURE-x")).Message);
+        Assert.Equal("ApiKeys:HmacSecret is not set.", Assert.Throws<InvalidOperationException>(() => hasher.HashIp(IPAddress.Loopback)).Message);
+    }
+
+    /// <summary>
+    /// Stored signup rows hold these hashes, so they must not change between releases: if they did, a
+    /// deploy would silently reset every address's signup allowance.
+    /// </summary>
+    [Theory]
+    [InlineData("198.18.0.1", "198.18.0.1")]
+    [InlineData("2001:db8::1", "2001:db8::1")]
+    [InlineData(null, "unknown")]
+    public void AnIpIsHashedWithAKeyDerivedFromTheSecretAndTheSignupLabel(string? address, string hashedText)
+    {
+        var ipKey = HMACSHA256.HashData(Encoding.UTF8.GetBytes(Secret), Encoding.UTF8.GetBytes("fractal-multiverse/signup-ip/v1"));
+        var expected = HMACSHA256.HashData(ipKey, Encoding.UTF8.GetBytes(hashedText));
+        Assert.Equal(expected, new KeyedHasher(Secret).HashIp(address is null ? null : IPAddress.Parse(address)));
     }
 }

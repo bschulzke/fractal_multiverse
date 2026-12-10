@@ -63,6 +63,22 @@ public class StartupChecksTests
     }
 
     [Fact]
+    public void EachRefusalTellsTheOperatorWhatToRemoveAndWhy()
+    {
+        var errors = Check("Staging",
+            ("Auth:TestProvider:PublicUrl", "http://localhost:9100"),
+            ("Anthropic:BaseUrl", "http://fake-anthropic:9200"),
+            ("ApiKeys:HmacSecret", "short"));
+        Assert.Equal(
+            [
+                "Auth:TestProvider is set, but the test sign-in provider is allowed only in the Testing and Development environments (this is Staging). Remove every Auth:TestProvider setting.",
+                "Anthropic:BaseUrl must be https://api.anthropic.com outside the Testing and Development environments (this is Staging). Remove the setting to use the default.",
+                "ApiKeys:HmacSecret must be at least 32 characters.",
+            ],
+            errors);
+    }
+
+    [Fact]
     public void AShortHmacSecretIsRefusedEverywhere()
     {
         Assert.Contains(Check("Testing", ("ApiKeys:HmacSecret", new string('x', 31))), e => e.Contains("ApiKeys:HmacSecret", StringComparison.Ordinal));
