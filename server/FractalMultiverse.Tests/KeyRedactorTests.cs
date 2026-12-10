@@ -84,6 +84,40 @@ public class KeyRedactorTests
         Assert.Contains("Test.Category", text, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(LogLevel.Trace, "trce")]
+    [InlineData(LogLevel.Debug, "dbug")]
+    [InlineData(LogLevel.Information, "info")]
+    [InlineData(LogLevel.Warning, "warn")]
+    [InlineData(LogLevel.Error, "fail")]
+    [InlineData(LogLevel.Critical, "crit")]
+    [InlineData(LogLevel.None, "none")]
+    public void EachLogLineIsLevelCategoryEventIdThenMessage(LogLevel level, string label)
+    {
+        Assert.Equal($"{label}: Fm.Category[42] key check failed{Environment.NewLine}", Format(level, "key check failed", null));
+    }
+
+    [Fact]
+    public void AnExceptionGoesOnTheLinesAfterItsMessage()
+    {
+        var exception = new InvalidOperationException("boom");
+        Assert.Equal($"fail: Fm.Category[42] {Environment.NewLine}{exception}{Environment.NewLine}", Format(LogLevel.Error, "", exception));
+    }
+
+    [Fact]
+    public void AnEntryWithNeitherMessageNorExceptionWritesNothing()
+    {
+        Assert.Equal("", Format(LogLevel.Information, "", null));
+    }
+
+    private static string Format(LogLevel level, string message, Exception? exception)
+    {
+        var entry = new LogEntry<string>(level, "Fm.Category", new EventId(42), message, exception, (state, _) => state);
+        using var output = new StringWriter();
+        new RedactingConsoleFormatter().Write(entry, null, output);
+        return output.ToString();
+    }
+
     [Property(MaxTest = 300)]
     public Property TheLogFormatterNeverWritesTheKeyPrefix() =>
         Prop.ForAll(KeyishText(), KeyishText(), (message, exceptionMessage) =>

@@ -93,6 +93,23 @@ public class NodeQuotaTests
         Assert.Contains($"needs {requested} node", message, StringComparison.Ordinal);
         Assert.Contains($"has {remaining} of its 5,000", message, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void TheRefusalSaysNodeForOneAndNodesForMore()
+    {
+        Assert.Equal("This needs 1 node, but your account has 0 of its 5,000 nodes left. Delete some nodes or trees to make room.", NodeQuota.RefusalMessage(1, 0));
+        Assert.Equal("This needs 2 nodes, but your account has 1 of its 5,000 nodes left. Delete some nodes or trees to make room.", NodeQuota.RefusalMessage(2, 1));
+    }
+
+    [Fact]
+    public void NegativeSizesAndRequestsAreRefusedInsteadOfGivingANonsenseAnswer()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => TreeSize.Nodes(-1, 2));
+        Assert.Throws<ArgumentOutOfRangeException>(() => TreeSize.Nodes(2, -1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => TreeSize.Calls(-1, 2));
+        Assert.Throws<ArgumentOutOfRangeException>(() => TreeSize.Calls(2, -1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => NodeQuota.Fits(0, -1));
+    }
 }
 
 /// <summary>Validation of request bodies for trees and nodes (accepted answers 1–5 and 15 in PR #29).</summary>

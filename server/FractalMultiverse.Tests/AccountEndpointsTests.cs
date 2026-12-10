@@ -239,6 +239,56 @@ public class AccountEndpointsTests(AppHost app) : IClassFixture<AppHost>
     }
 
     [Fact]
+    public async Task RegisteringTheSameKeyAgainOnYourOwnAccountSucceeds()
+    {
+        var user = await app.SignInAsync();
+        var key = NewKey();
+        await RegisterAsync(user, key);
+        var first = await StoredKeyAsync(user.Id);
+
+        using var res = await user.Client.PutAsync(KeyPath(user.Id), KeyBody(key), Ct);
+
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        Assert.True((await StoredKeyAsync(user.Id))!.ValidatedAt > first!.ValidatedAt);
+    }
+
+    public static TheoryData<string> MalformedKeys() => new()
+    {
+        "sk-ant-abcd",                                  // the prefix and only 4 more characters
+        "sk-ant-" + new string('a', 250),               // 257 characters
+        "SK-ANT-FIXTURE-0123456789",                    // the prefix is lower case
+        "xsk-ant-FIXTURE-0123456789",                   // not at the start
+        "sk-ant-FIXTURE-0123 456789",                   // a space inside
+        "sk-ant-FIXTURE-0123456789!",                   // a character keys never contain
+        "sk-ant-FIXTURE-é123456789",                    // a non-ASCII letter
+    };
+
+    [Theory]
+    [MemberData(nameof(MalformedKeys))]
+    public async Task AKeyOfTheWrongShapeGets400AndIsNeverSentToAnthropic(string key)
+    {
+        var user = await app.SignInAsync();
+        using var res = await user.Client.PutAsync(KeyPath(user.Id), Http.Json(System.Text.Json.JsonSerializer.Serialize(new { key })), Ct);
+        await AssertProblemAsync(res, HttpStatusCode.BadRequest, "That doesn't look like an Anthropic API key.");
+        Assert.DoesNotContain(key.Trim(), app.Validator.Checked);
+    }
+
+    [Theory]
+    [InlineData(12)]
+    [InlineData(256)]
+    public async Task KeysAtTheShortestAndLongestAllowedLengthsAreAccepted(int length)
+    {
+        var user = await app.SignInAsync();
+        // Random hex after the prefix, so no other test holds the same key.
+        var key = "sk-ant-" + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(length))[..(length - "sk-ant-".Length)];
+
+        using var res = await user.Client.PutAsync(KeyPath(user.Id), KeyBody(key), Ct);
+
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        Assert.Equal(key[^4..], (await StoredKeyAsync(user.Id))!.KeyHint);
+    }
+
+    [Fact]
     public async Task RegisteringAKeyOnAnotherAccountGets404ChecksNothingAndLeavesTheirKey()
     {
         var owner = await app.SignInAsync();
