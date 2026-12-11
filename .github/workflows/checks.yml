@@ -29,6 +29,31 @@ jobs:
           persist-credentials: false
       - run: node --test .github/verification-guard/guard.test.cjs
 
+  adversary-report:
+    name: Adversary report
+    # docs/verification.md, section 1: a PR that changes the acceptance or
+    # security tests needs a current adversary report with no open gaps.
+    # Skipped outside pull requests (a skipped required check counts as passing).
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0 # needs the merge base and the commit that wrote the report
+          persist-credentials: false
+      - name: Checker unit tests
+        run: node --test .github/adversary-report/check.test.mjs
+      - name: Check the adversary report
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node .github/adversary-report/check.mjs check --pr "$PR_NUMBER" --base "$BASE_SHA" --head "$HEAD_SHA"
+
   workflow-security:
     name: CI configuration security
     runs-on: ubuntu-latest

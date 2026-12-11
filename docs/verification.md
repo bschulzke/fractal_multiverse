@@ -10,22 +10,43 @@ The core risk this design addresses: an AI agent writes the code, and could also
 
 ## 1. The review loop
 
-Each feature is one pull request, built in two phases by two separate agent sessions.
+Each feature is one pull request, built by three kinds of agent session. Each role's instructions live in its own skill under `.claude/skills/` (`test-writer`, `adversary`, `implementer`), so a session loads only its own role and never reads how another role was told to think. `CLAUDE.md` holds only the rules every session shares.
+
+The loop: **test-writer, adversary report, gaps back to a test-writer, the owner's approval of the tests plus the report, implementer.**
 
 **Phase 1: acceptance (test-writer session).**
-- Writes the feature's acceptance criteria as plain sentences in the PR description, e.g. “A user at their node limit gets a clear error, and no node is written.”
+- Writes the feature's acceptance criteria as plain sentences in the PR description, numbered `C1`, `C2`, …, e.g. “C1: A user at their node limit gets a clear error, and no node is written.”
 - Writes one test per sentence under `tests/acceptance/` or `tests/security/`. Acceptance tests are **black-box**: they drive the running app over HTTP or through the browser and assert on responses and database state, never on internal classes. That way they don't depend on code the implementer will write.
 - Pushes. CI runs the new tests and they fail (there is no implementation yet). The failure reasons are the first evidence: they must fail on the missing behavior, not on a setup error.
-- The owner reads the sentences and the failure reasons, then adds the `verification-approved` label. The verification guard (section 3) records the commit it approved.
 
-**Phase 2: implementation (implementer session).**
+**Phase 2: adversary (adversary session).**
+- A fresh session that never sees the test-writer's reasoning: it reads the criteria, the tests, the spec and the app code, but not the PR's conversation. It can't change tests.
+- For each criterion, it tries to write a wrong implementation that still passes the tests. It commits its report to `docs/adversary/pr-<number>.md`, in a commit of its own. Per criterion, the report says either:
+  - **Gap**: a cheat that breaks the criterion and passes every test the PR adds or changes, with the cheating code and a link to the run that shows it passing. A gap is proof, not opinion, so the owner can trust it without reading the tests behind it.
+  - **Held**: at least three different cheats, one line each, and the test that caught each one. That shows how hard it pushed, so a clean report means something.
+- Gaps go back to a test-writer session, which changes the tests to catch the cheat. That makes the report stale, and a fresh adversary session attacks the new tests. The adversary never fixes tests itself.
+
+**Owner approval.** Once the tests fail for the right reasons and the adversary report is current with no gaps, the owner reads the sentences, the failure reasons and the report, then adds the `verification-approved` label. The verification guard (section 3) records the commit it approved, which covers the report as well as the tests.
+
+**Phase 3: implementation (implementer session).**
 - Pushes commits to the same PR. It must not touch any protected path (section 3). If it does, the guard revokes the approval and flags the PR again.
 - CI must end fully green, and it publishes the evidence page (section 4).
 - A fresh-context review session compares the diff against the acceptance sentences and posts its findings to the PR. It doesn't approve anything itself.
 
 **The owner merges** after reading the evidence page and the review findings.
 
-Bug fixes follow the same loop: the reproducing test is Phase 1, and it must fail on the old code.
+Bug fixes follow the same loop: the reproducing test is Phase 1, and it must fail on the old code. Any PR that changes the acceptance or security tests, fixes included, needs a current adversary report.
+
+### The adversary report check
+
+The `Adversary report` job in `.github/workflows/checks.yml` (`.github/adversary-report/check.mjs`) enforces Phase 2. It runs on every pull request:
+
+- **When a report is needed.** The PR changes any file under `tests/acceptance/`, `tests/security/` or `tests/fixtures/`, compared with its merge base. Dependency manifests (`package.json`, `package-lock.json`) don't count: Renovate updates them, and the dependency checks (section 2) cover them. A PR with no test changes passes.
+- **When a report is current.** Its `Tests hash` line equals the hash of the PR's own test changes now: SHA-256 over each changed test file's path and git blob SHA at the PR's head (or `deleted`), sorted by path. Like the guard's approval, it covers only the PR's own changes, so updating the branch from `master` doesn't make the report stale, but any change to the PR's tests does. Anyone can compute it with `node .github/adversary-report/check.mjs hash`.
+- **When a report is real.** It has a section per criterion, numbered in order; each names test files that exist, and together they name every spec file the PR adds or changes. Held needs at least three distinct attempts, each in a full sentence and naming the test file that caught it. Gap needs the cheating code, what it breaks and the run that shows it. Placeholders fail. The commit that last wrote the report must change nothing else.
+- **Gaps fail the check.** A criterion with a gap isn't proven. Closing it means changing the tests, which needs a new report.
+
+**Known limit.** The check proves the report is current, complete in form and written apart from the tests. It can't prove the attempts were made in earnest. The owner's approval covers the report's content, and the report is a protected path, so only an approved report stands.
 
 ## 2. CI checks
 
@@ -34,6 +55,7 @@ All checks run on every pull request and on pushes to `master`. Every check list
 | Check | Tool | Status |
 | --- | --- | --- |
 | Protected-path guard | `.github/workflows/verification-guard.yml` | Active |
+| Adversary report | `.github/adversary-report/`, run by `checks.yml` (section 1) | Active |
 | Secret detection | gitleaks, plus GitHub secret scanning with push protection | Active |
 | SAST | CodeQL (JavaScript/TypeScript, C#, GitHub Actions) | Active; C# starts once C# code exists |
 | Dependency vulnerabilities (PR diff) | `actions/dependency-review-action`, fails at moderate severity | Active |
@@ -63,7 +85,8 @@ Every third-party GitHub Action is pinned to a full commit SHA, every Docker ima
 These paths decide whether a change is trusted, so changes to them are always flagged:
 
 - `.github/` (workflows, the guard itself, the Renovate config, PR template)
-- `CLAUDE.md` and `docs/verification.md`
+- `CLAUDE.md`, the role skills in `.claude/`, and `docs/verification.md`
+- `docs/adversary/` (adversary reports, so the implementer can't change the report the owner approved)
 - `tests/acceptance/`, `tests/security/`, `tests/fixtures/` (including recorded Claude responses)
 - `tools/evidence/` (evidence page builder and the publishing gate)
 - Tool configuration anywhere: `Directory.Build.props`, `global.json`, `.editorconfig`, `tsconfig*.json`, `eslint.config.*`, Stryker config, `.gitleaks.toml`
