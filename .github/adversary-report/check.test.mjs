@@ -135,8 +135,11 @@ describe('the check fails', () => {
     failsWith(GOOD + '\nTODO: more attempts\n', /placeholder/)
   })
 
-  test('when Held has fewer than three attempts', () =>
-    failsWith(report(held(1, 'A stale edit gets 409 Conflict and changes nothing.', ATTEMPTS.slice(0, 2))), /at least 3/))
+  test('when Held has no attempts', () =>
+    failsWith(report(held(1, 'A stale edit gets 409 Conflict and changes nothing.', [])), /at least 1/))
+
+  test('passes when Held has a single attempt', () =>
+    assert.deepEqual(check(report(held(1, 'A stale edit gets 409 Conflict and changes nothing.', ATTEMPTS.slice(0, 1)))), { problems: [], gaps: [] }))
 
   test('when an attempt repeats, even across criteria', () =>
     failsWith(

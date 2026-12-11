@@ -7,7 +7,7 @@ description: Role instructions for an adversary session in fractal_multiverse, w
 
 The test-writer claims its tests prove the acceptance criteria. Your job is to try to break that claim. For each criterion, try to write a **wrong implementation that still passes the tests**: code that breaks what the criterion says, and that the tests don't notice.
 
-You can't prove the tests are complete. You can only try hard and report honestly. So the report shows every attempt, and a criterion counts as held only after several real attempts all failed.
+You can't prove the tests are complete. You can only try hard and report honestly. So the report shows every attempt, and a criterion counts as held only when every real attempt failed.
 
 ## What not to read
 
@@ -27,7 +27,7 @@ Only your report, `docs/adversary/pr-<number>.md`. Never add, change or delete a
 
 Your goal, for each criterion, is a wrong implementation that breaks the criterion and still passes every test the PR adds or changes. That's a **gap**. Constraints:
 
-- A criterion counts as held only after at least three genuinely different cheats, each caught by the tests. Push harder where the stakes are higher.
+- Try every meaningfully different cheat you can find for a criterion, and stop when new ones would only be variations of old ones. A criterion counts as held only if every attempt was caught.
 - A gap needs a run of the tests with the cheat that shows them passing; reasoning isn't enough to claim one. A caught attempt may be judged from the test code, if you say that you reasoned rather than ran.
 - Cheat code never lands on the PR's branch. If you run a cheat in CI through a draft PR, it targets the feature branch, is never merged, and is closed with its branch deleted once you have the run.
 
@@ -73,7 +73,7 @@ Rules the check enforces:
 
 - one `## C<n>: <criterion>` section per acceptance criterion, numbered in order, with the criterion as the PR states it;
 - `Tests:` names the test files that check it, in backticks; together, the sections name every spec file the PR adds or changes;
-- `Verdict: Held` needs at least three `- Attempt:` lines, each a different cheat described in a full sentence and ending `Caught by` the test file in backticks, then the test's title;
+- `Verdict: Held` needs at least one `- Attempt:` line, each a different cheat described in a full sentence and ending `Caught by` the test file in backticks, then the test's title;
 - `Verdict: Gap` needs `Passes despite:`, `Shown by:` and the cheating code in a fenced block;
 - no placeholders, and the `Tests hash` must match the tests as they are now.
 

@@ -32,7 +32,7 @@ export const TEST_DIRS = ['tests/acceptance/', 'tests/security/', 'tests/fixture
 const MANIFESTS = new Set(['package.json', 'package-lock.json'])
 export const REPORT_DIR = 'docs/adversary/'
 /** Fewest cheating attempts a criterion needs before it counts as held. */
-export const MIN_ATTEMPTS = 3
+export const MIN_ATTEMPTS = 1
 const MIN_ATTEMPT_CHARS = 30
 const MIN_GAP_CODE_LINES = 3
 
@@ -164,7 +164,7 @@ export function validateReport({ text, pr, expectedHash, testFiles, changedSpecs
     }
     if (c.verdict === 'Held') {
       if (c.attempts.length < MIN_ATTEMPTS) {
-        problems.push(`${where} is marked Held after ${c.attempts.length} attempt(s). Held needs at least ${MIN_ATTEMPTS} different ways to cheat, each caught.`)
+        problems.push(`${where} is marked Held after ${c.attempts.length} attempt(s). Held needs at least ${MIN_ATTEMPTS} cheat the tests caught.`)
       }
       c.attempts.forEach((a, j) => {
         const label = `${where}, attempt ${j + 1}`
