@@ -23,6 +23,8 @@ dotnet run --project server/FractalMultiverse.Api
 cd client && npm install && npm run dev
 ```
 
+Every change follows the loop in `docs/verification.md`: a test-writer session writes the acceptance tests, an adversary session tries to pass them with wrong code and reports what it found, gaps go back to a test-writer, the owner approves the tests plus the report, and then an implementer session makes them pass. Each role's instructions are a skill in `.claude/skills/`.
+
 Checks CI runs (see `docs/verification.md`):
 
 ```sh

@@ -2,7 +2,11 @@
 
 ## Acceptance criteria
 
-<!-- Plain sentences, one per test. Written by the test-writer session before any implementation. Name the test that checks each one. -->
+<!-- Plain sentences, numbered C1, C2, …, one per test. Written by the test-writer session before any implementation. Name the test that checks each one. -->
+
+## Adversary report
+
+<!-- Link to docs/adversary/pr-<number>.md and say whether any gaps are open. "None" if this PR changes no acceptance or security tests. -->
 
 ## Behavior
 
