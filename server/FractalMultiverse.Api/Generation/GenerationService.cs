@@ -186,9 +186,7 @@ public sealed class GenerationService(AppDbContext db, TimeProvider clock, Gener
 
     private async Task<GenerationResult?> QuotaRefusalAsync(Guid userId, int count, Projection projection, CancellationToken ct)
     {
-        // CANARY (a), to be reverted: the reservation is ignored.
-        _ = await GenerationQuota.ReservedAsync(db, userId, ct);
-        var reserved = 0;
+        var reserved = await GenerationQuota.ReservedAsync(db, userId, ct);
         var remaining = NodeQuota.Remaining(count + reserved);
         return projection.ProjectedNodes <= remaining
             ? null
