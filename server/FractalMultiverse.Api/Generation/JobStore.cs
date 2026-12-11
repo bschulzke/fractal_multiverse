@@ -5,7 +5,8 @@ using Microsoft.EntityFrameworkCore;
 namespace FractalMultiverse.Api.Generation;
 
 /// <summary>A job the worker holds: its claim token proves it, and only the holder can save or fail it.</summary>
-public sealed record ClaimedJob(Guid Id, Guid TreeId, Guid ParentNodeId, int ParentVersion, int Attempts, int Levels, Guid UserId, Guid Token);
+public sealed record ClaimedJob(Guid Id, Guid TreeId, Guid ParentNodeId, int ParentVersion, int Attempts, int Levels, Guid UserId, Guid Token,
+    Guid? RegenerationId = null, int? Count = null);
 
 /// <summary>What a job's call needs: the prompt context, the tree's model family and the owner's encrypted key.</summary>
 public sealed record JobInput(GenerationContext Context, ModelFamily Family, string EncryptedKey);
@@ -36,7 +37,7 @@ public sealed class JobStore(IServiceScopeFactory scopes, TimeProvider clock)
     /// <summary>Serializes claims, so the per-user count of running jobs is read and raised by one claimer at a time.</summary>
     private const long ClaimLockId = 0x4672_6163_4A6F_6273; // "FracJobs"
 
-    private sealed record ClaimRow(Guid Id, Guid TreeId, Guid ParentNodeId, int ParentVersion, int Attempts, int Levels, Guid UserId);
+    private sealed record ClaimRow(Guid Id, Guid TreeId, Guid ParentNodeId, int ParentVersion, int Attempts, int Levels, Guid UserId, Guid? RegenerationId, int? Count);
 
     public async Task<ClaimedJob?> ClaimAsync(CancellationToken ct)
     {
@@ -60,7 +61,7 @@ public sealed class JobStore(IServiceScopeFactory scopes, TimeProvider clock)
             SET "Status" = 'Running', "ClaimToken" = {token}, "LeaseExpiresAt" = now() + make_interval(secs => {leaseSeconds})
             FROM pick, trees t
             WHERE g."Id" = pick."Id" AND t."Id" = g."TreeId"
-            RETURNING g."Id", g."TreeId", g."ParentNodeId", g."ParentVersion", g."Attempts", g."Levels", t."UserId"
+            RETURNING g."Id", g."TreeId", g."ParentNodeId", g."ParentVersion", g."Attempts", g."Levels", t."UserId", g."RegenerationId", g."Count"
             """).ToListAsync(ct);
         if (rows.Count == 0)
         {
@@ -68,10 +69,12 @@ public sealed class JobStore(IServiceScopeFactory scopes, TimeProvider clock)
             return null;
         }
         var row = rows[0];
-        await SetNodeStatusAsync(db, row.ParentNodeId, NodeStatus.Generating, null, [NodeStatus.Pending], ct);
-        await TreeEvents.NotifyAsync(db, row.TreeId, [row.ParentNodeId], ct);
+        if (await SetParentStatusAsync(db, row.ParentNodeId, row.RegenerationId, NodeStatus.Generating, null, [NodeStatus.Pending], ct) > 0)
+        {
+            await TreeEvents.NotifyAsync(db, row.TreeId, [row.ParentNodeId], ct);
+        }
         await tx.CommitAsync(ct);
-        return new ClaimedJob(row.Id, row.TreeId, row.ParentNodeId, row.ParentVersion, row.Attempts, row.Levels, row.UserId, token);
+        return new ClaimedJob(row.Id, row.TreeId, row.ParentNodeId, row.ParentVersion, row.Attempts, row.Levels, row.UserId, token, row.RegenerationId, row.Count);
     }
 
     /// <summary>
@@ -119,12 +122,27 @@ public sealed class JobStore(IServiceScopeFactory scopes, TimeProvider clock)
             return null;
         }
         var nodes = await db.Nodes.AsNoTracking().Where(n => n.TreeId == job.TreeId).ToListAsync(ct);
-        var context = BuildContext(tree, nodes, job.ParentNodeId, job.ParentVersion);
+        if (job.RegenerationId is { } regeneration)
+        {
+            // The tree as it will be once the regeneration takes effect: without the nodes it removes, and
+            // with the nodes it has generated so far.
+            if (nodes.SingleOrDefault(n => n.RegenerationId == regeneration) is not { } root)
+            {
+                return null;
+            }
+            var depths = Trees.TreeService.Depths(nodes);
+            var plan = RegenerationPlan.For(
+                [.. nodes.Select(n => new PlanNode(n.Id, n.ParentId, depths.GetValueOrDefault(n.Id), n.Origin, n.Status, n.Pinned))],
+                Regenerations.ShapeOf(tree), root.Id);
+            var staged = await db.Nodes.IgnoreQueryFilters().AsNoTracking().Where(n => n.StagedFor == regeneration).ToListAsync(ct);
+            nodes = [.. nodes.Where(n => !plan.Removed.Contains(n.Id)), .. staged];
+        }
+        var context = BuildContext(tree, nodes, job.ParentNodeId, job.ParentVersion, job.Count);
         return context is null ? null : new JobInput(context, tree.Model, key);
     }
 
     /// <summary>The context for generating the parent's children, from the tree's nodes; null if the parent isn't there at that version.</summary>
-    public static GenerationContext? BuildContext(Tree tree, IReadOnlyCollection<Node> nodes, Guid parentId, int parentVersion)
+    public static GenerationContext? BuildContext(Tree tree, IReadOnlyCollection<Node> nodes, Guid parentId, int parentVersion, int? count = null)
     {
         ArgumentNullException.ThrowIfNull(tree);
         ArgumentNullException.ThrowIfNull(nodes);
@@ -157,7 +175,7 @@ public sealed class JobStore(IServiceScopeFactory scopes, TimeProvider clock)
             .ToList();
         return new GenerationContext(
             seed.Title, seed.Summary, tree.TimeMode, tree.TimeStep, tree.MinJump, tree.MaxJump, tree.Tone,
-            branch, children, tree.Breadth);
+            branch, children, count ?? tree.Breadth);
     }
 
     /// <summary>
@@ -177,7 +195,8 @@ public sealed class JobStore(IServiceScopeFactory scopes, TimeProvider clock)
         {
             return SaveOutcome.Lost;
         }
-        var parent = await db.Nodes.SingleOrDefaultAsync(n => n.Id == job.ParentNodeId && n.TreeId == job.TreeId, ct);
+        // A regeneration's job may be for a node it generated itself, which no read shows yet.
+        var parent = await db.Nodes.IgnoreQueryFilters().SingleOrDefaultAsync(n => n.Id == job.ParentNodeId && n.TreeId == job.TreeId, ct);
         var counted = parent is not null && parent.Version == job.ParentVersion
             && await db.Database.ExecuteSqlInterpolatedAsync($"""
                 UPDATE users SET "NodeCount" = "NodeCount" + {children.Count}
@@ -186,7 +205,11 @@ public sealed class JobStore(IServiceScopeFactory scopes, TimeProvider clock)
         if (!counted)
         {
             await EndJobAsync(db, job.Id, JobStatus.Failed, "the parent changed or the node cap was reached before the save", ct);
-            if (parent is not null)
+            if (job.RegenerationId is { } failed)
+            {
+                await Regenerations.FailAsync(db, job.UserId, job.TreeId, failed, GenerationMessages.Failed, ct);
+            }
+            else if (parent is not null)
             {
                 await SetNodeStatusAsync(db, parent.Id, NodeStatus.Error, GenerationMessages.Failed, [NodeStatus.Pending, NodeStatus.Generating], ct);
                 await TreeEvents.NotifyAsync(db, job.TreeId, [parent.Id], ct);
@@ -196,7 +219,7 @@ public sealed class JobStore(IServiceScopeFactory scopes, TimeProvider clock)
         }
 
         var now = clock.GetUtcNow();
-        var lastSibling = await db.Nodes.Where(n => n.ParentId == parent!.Id).MaxAsync(n => (int?)n.SortOrder, ct) ?? -1;
+        var lastSibling = await db.Nodes.IgnoreQueryFilters().Where(n => n.ParentId == parent!.Id).MaxAsync(n => (int?)n.SortOrder, ct) ?? -1;
         var moreLevels = job.Levels > 1;
         var added = children.Select((c, i) => new Node
         {
@@ -214,6 +237,7 @@ public sealed class JobStore(IServiceScopeFactory scopes, TimeProvider clock)
             Version = 1,
             SortOrder = lastSibling + 1 + i,
             CreatedAt = now,
+            StagedFor = job.RegenerationId,
         }).ToList();
         db.Nodes.AddRange(added);
         if (moreLevels)
@@ -227,8 +251,27 @@ public sealed class JobStore(IServiceScopeFactory scopes, TimeProvider clock)
                 Status = JobStatus.Queued,
                 Attempts = 0,
                 Levels = job.Levels - 1,
+                RegenerationId = job.RegenerationId,
                 CreatedAt = now,
             }));
+        }
+        if (job.RegenerationId is { } regeneration)
+        {
+            // Nothing the tree shows changes until the whole regeneration is done: only a staged parent is ready now.
+            if (parent!.StagedFor is not null)
+            {
+                parent.Status = NodeStatus.Ready;
+            }
+            await db.SaveChangesAsync(ct);
+            await EndJobAsync(db, job.Id, JobStatus.Done, null, ct);
+            if (!await Regenerations.IsRunningAsync(db, regeneration, ct))
+            {
+                var changed = await Regenerations.CompleteAsync(db, job.UserId, job.TreeId, regeneration, ct);
+                await db.Trees.Where(t => t.Id == job.TreeId).ExecuteUpdateAsync(s => s.SetProperty(t => t.UpdatedAt, now), ct);
+                await TreeEvents.NotifyAsync(db, job.TreeId, changed, ct);
+            }
+            await tx.CommitAsync(ct);
+            return SaveOutcome.Saved;
         }
         parent!.Status = NodeStatus.Ready;
         parent.Error = null;
@@ -251,18 +294,27 @@ public sealed class JobStore(IServiceScopeFactory scopes, TimeProvider clock)
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         await using var tx = await db.Database.BeginTransactionAsync(ct);
+        // The user's row first, as every node write does (a failed regeneration takes its staged nodes off NodeCount).
+        await db.Database.ExecuteSqlInterpolatedAsync($"""SELECT 1 FROM users WHERE "Id" = {job.UserId} FOR UPDATE""", ct);
         if (!await LockOwnJobAsync(db, job, ct))
         {
             return false;
         }
         await EndJobAsync(db, job.Id, JobStatus.Failed, reason, ct);
-        await SetNodeStatusAsync(db, job.ParentNodeId, NodeStatus.Error, message, [NodeStatus.Pending, NodeStatus.Generating], ct);
-        await TreeEvents.NotifyAsync(db, job.TreeId, [job.ParentNodeId], ct);
+        if (job.RegenerationId is { } regeneration)
+        {
+            await Regenerations.FailAsync(db, job.UserId, job.TreeId, regeneration, message, ct);
+        }
+        else
+        {
+            await SetNodeStatusAsync(db, job.ParentNodeId, NodeStatus.Error, message, [NodeStatus.Pending, NodeStatus.Generating], ct);
+            await TreeEvents.NotifyAsync(db, job.TreeId, [job.ParentNodeId], ct);
+        }
         await tx.CommitAsync(ct);
         return true;
     }
 
-    private sealed record AbandonedRow(Guid TreeId, Guid ParentNodeId, string Status);
+    private sealed record AbandonedRow(Guid TreeId, Guid ParentNodeId, string Status, Guid? RegenerationId, Guid UserId);
 
     /// <summary>
     /// Running jobs whose lease ran out belong to no worker. Each goes back in the queue if it has a call left,
@@ -274,27 +326,35 @@ public sealed class JobStore(IServiceScopeFactory scopes, TimeProvider clock)
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var rows = await db.Database.SqlQuery<AbandonedRow>($"""
-            UPDATE generation_jobs
-            SET "Status" = CASE WHEN "Attempts" < {MaxCallsPerJob} THEN 'Queued' ELSE 'Failed' END,
-                "Error" = CASE WHEN "Attempts" < {MaxCallsPerJob} THEN "Error" ELSE 'abandoned: the worker stopped' END,
+            UPDATE generation_jobs g
+            SET "Status" = CASE WHEN g."Attempts" < {MaxCallsPerJob} THEN 'Queued' ELSE 'Failed' END,
+                "Error" = CASE WHEN g."Attempts" < {MaxCallsPerJob} THEN g."Error" ELSE 'abandoned: the worker stopped' END,
                 "ClaimToken" = NULL, "LeaseExpiresAt" = NULL
-            WHERE "Status" = 'Running' AND coalesce("LeaseExpiresAt", '-infinity') < now()
-            RETURNING "TreeId", "ParentNodeId", "Status"
+            FROM trees t
+            WHERE t."Id" = g."TreeId" AND g."Status" = 'Running' AND coalesce(g."LeaseExpiresAt", '-infinity') < now()
+            RETURNING g."TreeId", g."ParentNodeId", g."Status", g."RegenerationId", t."UserId"
             """).ToListAsync(ct);
         foreach (var row in rows)
         {
             var requeued = row.Status == nameof(JobStatus.Queued);
-            await SetNodeStatusAsync(db, row.ParentNodeId,
+            if (!requeued && row.RegenerationId is { } regeneration)
+            {
+                await Regenerations.FailAsync(db, row.UserId, row.TreeId, regeneration, GenerationMessages.Interrupted, ct);
+                continue;
+            }
+            if (await SetParentStatusAsync(db, row.ParentNodeId, row.RegenerationId,
                 requeued ? NodeStatus.Pending : NodeStatus.Error,
                 requeued ? null : GenerationMessages.Interrupted,
-                [NodeStatus.Pending, NodeStatus.Generating], ct);
-            await TreeEvents.NotifyAsync(db, row.TreeId, [row.ParentNodeId], ct);
+                [NodeStatus.Pending, NodeStatus.Generating], ct) > 0)
+            {
+                await TreeEvents.NotifyAsync(db, row.TreeId, [row.ParentNodeId], ct);
+            }
         }
         await tx.CommitAsync(ct);
         return rows.Count;
     }
 
-    private sealed record CancelledRow(Guid TreeId, Guid ParentNodeId);
+    private sealed record CancelledRow(Guid TreeId, Guid ParentNodeId, Guid? RegenerationId);
 
     /// <summary>
     /// Cancels every queued and running job of the user, in the caller's transaction, and shows why on their
@@ -308,9 +368,13 @@ public sealed class JobStore(IServiceScopeFactory scopes, TimeProvider clock)
             SET "Status" = 'Cancelled', "ClaimToken" = NULL, "LeaseExpiresAt" = NULL
             FROM trees t
             WHERE t."Id" = j."TreeId" AND t."UserId" = {userId} AND j."Status" IN ('Queued', 'Running')
-            RETURNING j."TreeId", j."ParentNodeId"
+            RETURNING j."TreeId", j."ParentNodeId", j."RegenerationId"
             """).ToListAsync(ct);
-        foreach (var row in rows)
+        foreach (var (treeId, regeneration) in rows.Where(r => r.RegenerationId is not null).Select(r => (r.TreeId, r.RegenerationId!.Value)).Distinct())
+        {
+            await Regenerations.FailAsync(db, userId, treeId, regeneration, GenerationMessages.KeyDeleted, ct);
+        }
+        foreach (var row in rows.Where(r => r.RegenerationId is null))
         {
             await SetNodeStatusAsync(db, row.ParentNodeId, NodeStatus.Error, GenerationMessages.KeyDeleted, [NodeStatus.Pending, NodeStatus.Generating], ct);
             await TreeEvents.NotifyAsync(db, row.TreeId, [row.ParentNodeId], ct);
@@ -336,6 +400,17 @@ public sealed class JobStore(IServiceScopeFactory scopes, TimeProvider clock)
             WHERE "Id" = {jobId}
             """, ct);
     }
+
+    /// <summary>
+    /// Sets the status of a job's parent, as <see cref="SetNodeStatusAsync"/> does. For a regeneration's job, only if the
+    /// parent is the regeneration's root or a node it generated: the nodes it keeps show no change until it is done.
+    /// </summary>
+    private static Task<int> SetParentStatusAsync(AppDbContext db, Guid nodeId, Guid? regenerationId, NodeStatus status, string? error, NodeStatus[] from, CancellationToken ct) =>
+        regenerationId is null
+            ? SetNodeStatusAsync(db, nodeId, status, error, from, ct)
+            : db.Nodes.IgnoreQueryFilters()
+                .Where(n => n.Id == nodeId && from.Contains(n.Status) && (n.StagedFor != null || n.RegenerationId == regenerationId))
+                .ExecuteUpdateAsync(s => s.SetProperty(n => n.Status, status).SetProperty(n => n.Error, error), ct);
 
     /// <summary>Sets a node's status and message, if its status is one of <paramref name="from"/>.</summary>
     private static Task<int> SetNodeStatusAsync(AppDbContext db, Guid nodeId, NodeStatus status, string? error, NodeStatus[] from, CancellationToken ct) =>

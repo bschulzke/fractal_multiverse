@@ -4,13 +4,20 @@ import {
   addCustomChild,
   deleteNode,
   deleteTree,
+  editNode,
   expandNode,
   exportUrl,
   getTree,
+  keepNode,
+  pinNode,
+  regenerationSize,
   renameTree,
+  rerollNode,
   retryNode,
   startGeneration,
   treeEventsUrl,
+  type NodeChanges,
+  type RegenerationSize,
   type Tree,
   type TreeNode,
 } from './api'
@@ -27,6 +34,12 @@ const addingTo = ref<string | null>(null)
 const childTitle = ref('')
 const childSummary = ref('')
 
+// The one node being edited or rerolled, with the size of what that would regenerate.
+const editing = ref<string | null>(null)
+const rerolling = ref<string | null>(null)
+const size = ref<RegenerationSize | null>(null)
+const form = ref({ title: '', summary: '', timeLabel: '', divergence: '' })
+
 // Changes that arrive while the tree is loading are applied again on top of what loaded,
 // so a slower load never undoes a newer change.
 let loading = 0
@@ -38,8 +51,9 @@ async function load() {
   const result = await getTree(props.treeId)
   loading--
   if (result.ok) {
+    // Keep a title the user is typing: only follow the tree's title while the field still shows it.
+    if (!tree.value || newTitle.value === tree.value.title) newTitle.value = result.value.title
     tree.value = result.value
-    newTitle.value = result.value.title
     const replay = arrivedWhileLoading
     if (loading === 0) arrivedWhileLoading = []
     for (const node of replay) apply(node)
@@ -58,15 +72,29 @@ function apply(node: TreeNode) {
   else current.nodes.push(node)
 }
 
+// A finished regeneration removes nodes, and removals send no event: shortly after a burst of
+// changes, the tree is loaded again so removed nodes leave the page.
+let reloadTimer: ReturnType<typeof setTimeout> | undefined
+function reloadSoon() {
+  clearTimeout(reloadTimer)
+  reloadTimer = setTimeout(() => void load(), 300)
+}
+
 onMounted(() => {
   // Live updates: every new node and status change. Each (re)connection reloads the tree,
   // so nothing missed while disconnected stays missing.
   events = new EventSource(treeEventsUrl(props.treeId))
   events.addEventListener('open', () => void load())
-  events.addEventListener('node', (e) => apply(JSON.parse((e as MessageEvent<string>).data) as TreeNode))
+  events.addEventListener('node', (e) => {
+    apply(JSON.parse((e as MessageEvent<string>).data) as TreeNode)
+    reloadSoon()
+  })
   void load()
 })
-onUnmounted(() => events?.close())
+onUnmounted(() => {
+  events?.close()
+  clearTimeout(reloadTimer)
+})
 
 const STATUS_WORDS: Record<string, string> = { pending: 'Pending', generating: 'Generating', error: 'Error' }
 
@@ -78,6 +106,15 @@ const projected = computed(() => (tree.value ? firstStepSize(tree.value.breadth,
 
 function hasGeneratedChildren(node: TreeNode): boolean {
   return tree.value?.nodes.some((n) => n.parentId === node.id && n.origin === 'generated') ?? false
+}
+
+/** Generated and edited nodes can be pinned and rerolled; the seed and custom nodes can't. */
+function isGenerated(node: TreeNode): boolean {
+  return node.parentId !== null && (node.origin === 'generated' || node.origin === 'edited')
+}
+
+function canReroll(node: TreeNode): boolean {
+  return tree.value !== null && isGenerated(node) && node.depth < tree.value.depth
 }
 
 /** In a lazy tree, a ready node below the seed with room under it and no generated children yet. */
@@ -141,6 +178,80 @@ async function expand(node: TreeNode) {
 
 async function retry(node: TreeNode) {
   if (await run(() => retryNode(props.treeId, node.id))) await load()
+}
+
+function sizeText(s: RegenerationSize): string {
+  return `Regenerating adds ${plural(s.projectedNodes, 'new node', 'new nodes')} from ${plural(s.projectedCalls, 'Claude call', 'Claude calls')}; ${plural(s.removedNodes, 'node', 'nodes')} removed.`
+}
+
+async function showSize(node: TreeNode) {
+  size.value = null
+  const result = await regenerationSize(props.treeId, node.id)
+  if (result.ok) size.value = result.value
+  else error.value = result.message
+}
+
+function closeForms() {
+  editing.value = null
+  rerolling.value = null
+  size.value = null
+}
+
+async function startEdit(node: TreeNode) {
+  closeForms()
+  editing.value = node.id
+  form.value = { title: node.title, summary: node.summary, timeLabel: node.timeLabel, divergence: node.divergence }
+  await showSize(node)
+}
+
+async function startReroll(node: TreeNode) {
+  closeForms()
+  rerolling.value = node.id
+  await showSize(node)
+}
+
+async function save(node: TreeNode) {
+  const changes: NodeChanges = {}
+  for (const field of ['title', 'summary', 'timeLabel', 'divergence'] as const) {
+    if (form.value[field] !== node[field]) changes[field] = form.value[field]
+  }
+  if (Object.keys(changes).length === 0) {
+    closeForms()
+    return
+  }
+  let saved: TreeNode | null = null
+  const ok = await run(async () => {
+    const result = await editNode(props.treeId, node.id, node.version, changes)
+    if (result.ok) saved = result.value.node
+    return result
+  })
+  if (ok && saved) {
+    apply(saved)
+    closeForms()
+  }
+}
+
+async function reroll(node: TreeNode) {
+  if (await run(() => rerollNode(props.treeId, node.id))) {
+    closeForms()
+    await load()
+  }
+}
+
+async function setPinned(node: TreeNode, pinned: boolean) {
+  await run(async () => {
+    const result = await pinNode(props.treeId, node.id, pinned)
+    if (result.ok) apply(result.value)
+    return result
+  })
+}
+
+async function keep(node: TreeNode) {
+  await run(async () => {
+    const result = await keepNode(props.treeId, node.id)
+    if (result.ok) apply(result.value)
+    return result
+  })
 }
 
 async function removeNode(node: TreeNode) {
@@ -230,6 +341,14 @@ async function removeNode(node: TreeNode) {
             class="status"
           > {{ STATUS_WORDS[node.status] }}</span>
           <span
+            v-if="node.pinned"
+            class="status"
+          > Pinned</span>
+          <span
+            v-if="node.stale"
+            class="status"
+          > Stale</span>
+          <span
             v-if="node.timeLabel"
             class="hint"
           > · {{ node.timeLabel }}</span>
@@ -260,6 +379,45 @@ async function removeNode(node: TreeNode) {
               Expand
             </button>
             <button
+              type="button"
+              :disabled="busy"
+              @click="editing === node.id ? closeForms() : startEdit(node)"
+            >
+              Edit
+            </button>
+            <button
+              v-if="canReroll(node)"
+              type="button"
+              :disabled="busy"
+              @click="rerolling === node.id ? closeForms() : startReroll(node)"
+            >
+              Reroll
+            </button>
+            <button
+              v-if="isGenerated(node) && !node.pinned"
+              type="button"
+              :disabled="busy"
+              @click="setPinned(node, true)"
+            >
+              Pin
+            </button>
+            <button
+              v-if="isGenerated(node) && node.pinned"
+              type="button"
+              :disabled="busy"
+              @click="setPinned(node, false)"
+            >
+              Unpin
+            </button>
+            <button
+              v-if="node.stale"
+              type="button"
+              :disabled="busy"
+              @click="keep(node)"
+            >
+              Keep
+            </button>
+            <button
               v-if="node.depth < tree.depth"
               type="button"
               :disabled="busy"
@@ -274,6 +432,64 @@ async function removeNode(node: TreeNode) {
               @click="removeNode(node)"
             >
               Delete node
+            </button>
+          </p>
+          <form
+            v-if="editing === node.id"
+            class="tree-form"
+            @submit.prevent="save(node)"
+          >
+            <label>Title
+              <input
+                v-model="form.title"
+                maxlength="120"
+                required
+              >
+            </label>
+            <label>Summary
+              <textarea
+                v-model="form.summary"
+                rows="3"
+                maxlength="1200"
+              />
+            </label>
+            <label>Time label
+              <input
+                v-model="form.timeLabel"
+                maxlength="60"
+              >
+            </label>
+            <label>Divergence
+              <textarea
+                v-model="form.divergence"
+                rows="2"
+                maxlength="200"
+              />
+            </label>
+            <p
+              v-if="size"
+              class="hint"
+            >
+              {{ sizeText(size) }}
+            </p>
+            <button
+              type="submit"
+              :disabled="busy"
+            >
+              Save
+            </button>
+          </form>
+          <p
+            v-if="rerolling === node.id"
+            class="actions"
+          >
+            <span v-if="size">{{ sizeText(size) }}</span>
+            <button
+              type="button"
+              :disabled="busy || !size"
+              @click="reroll(node)"
+            >
+              Confirm
             </button>
           </p>
           <form

@@ -20,6 +20,9 @@ public sealed record NewTree(
 /// <summary>Validated content for a custom node. A null time offset means "the parent's".</summary>
 public sealed record NewCustomNode(string Title, string Summary, string TimeLabel, double? TimeOffset, string Divergence);
 
+/// <summary>A validated edit: the version it was made from, and the fields to change (null: unchanged).</summary>
+public sealed record NodeEdit(int Version, string? Title, string? Summary, string? TimeLabel, double? TimeOffset, string? Divergence);
+
 /// <summary>A parsed request: a value, or the message saying why it was refused.</summary>
 public sealed record Parsed<T>(T? Value, string? Error) where T : class;
 
@@ -91,6 +94,32 @@ public static class TreeRequests
             : Parsed.Ok<NewCustomNode>(new NewCustomNode(title!, summary, timeLabel, timeOffset, divergence));
     }
 
+    /// <summary>
+    /// An edit of a node: the version it was made from (required, a whole number) and at least one of the fields a
+    /// custom node has, with the same limits. Other fields are ignored.
+    /// </summary>
+    public static Parsed<NodeEdit> ParseEdit(JsonElement body)
+    {
+        if (body.ValueKind != JsonValueKind.Object)
+        {
+            return Parsed.Fail<NodeEdit>("Send the edit as a JSON object.");
+        }
+        var r = new Reader(body);
+        var version = r.Integer("version", "Version", int.MinValue, int.MaxValue);
+        var title = r.Text("title", "Title", Limits.Title, required: false, nonEmpty: true);
+        var summary = r.Text("summary", "Summary", Limits.Summary, required: false);
+        var timeLabel = r.Text("timeLabel", "Time label", Limits.TimeLabel, required: false);
+        var divergence = r.Text("divergence", "Divergence", Limits.Divergence, required: false);
+        var timeOffset = r.Number("timeOffset", "Time offset");
+        if (r.Error is null && title is null && summary is null && timeLabel is null && divergence is null && timeOffset is null)
+        {
+            r.Fail("Change at least one of title, summary, timeLabel, timeOffset and divergence.");
+        }
+        return r.Error is { } error
+            ? Parsed.Fail<NodeEdit>(error)
+            : Parsed.Ok<NodeEdit>(new NodeEdit(version!.Value, title, summary, timeLabel, timeOffset, divergence));
+    }
+
     /// <summary>A rename: only the title. Other fields are ignored.</summary>
     public static Parsed<string> ParseRename(JsonElement body)
     {
@@ -125,7 +154,7 @@ public static class TreeRequests
         private JsonElement? Get(string name) =>
             body.TryGetProperty(name, out var value) && value.ValueKind != JsonValueKind.Null ? value : null;
 
-        public string? Text(string name, string label, int maxLength, bool required)
+        public string? Text(string name, string label, int maxLength, bool required, bool nonEmpty = false)
         {
             if (Get(name) is not { } value)
             {
@@ -141,7 +170,7 @@ public static class TreeRequests
                 return null;
             }
             var text = value.GetString()!.Trim();
-            if (required && text.Length == 0)
+            if ((required || nonEmpty) && text.Length == 0)
             {
                 Fail($"{label} can't be empty.");
                 return null;
@@ -163,7 +192,7 @@ public static class TreeRequests
             }
             if (value.ValueKind != JsonValueKind.Number || !value.TryGetInt32(out var n) || n < min || n > max)
             {
-                Fail($"{label} must be a whole number from {min} to {max}.");
+                Fail(min == int.MinValue ? $"{label} must be a whole number." : $"{label} must be a whole number from {min} to {max}.");
                 return null;
             }
             return n;

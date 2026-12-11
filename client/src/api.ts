@@ -91,6 +91,8 @@ export interface TreeNode {
   origin: 'generated' | 'edited' | 'custom'
   status: string
   pinned: boolean
+  /** Kept through a regeneration above it after an edit; the user can keep it as it is or change it. */
+  stale: boolean
   version: number
   sortOrder: number
   /** For status "error": a short message for the user. Otherwise null. */
@@ -186,3 +188,31 @@ export const retryNode = (treeId: string, nodeId: string) =>
   send<Projection>('POST', `${nodePath(treeId, nodeId)}/retry`, {}, 'The node could not be retried.')
 /** Server-sent events: `node`, with the node, each time one of the tree's nodes is added or changes. */
 export const treeEventsUrl = (treeId: string) => `/api/trees/${encodeURIComponent(treeId)}/events`
+
+// ---------------------------------------------------------------- editing
+
+/** What an edit or reroll of a node would do below it. */
+export interface RegenerationSize {
+  projectedNodes: number
+  projectedCalls: number
+  removedNodes: number
+}
+
+export interface NodeChanges {
+  title?: string
+  summary?: string
+  timeLabel?: string
+  timeOffset?: number
+  divergence?: string
+}
+
+export const regenerationSize = (treeId: string, nodeId: string) =>
+  send<RegenerationSize>('GET', `${nodePath(treeId, nodeId)}/regeneration`, undefined, 'The size of the change could not be worked out.')
+export const editNode = (treeId: string, nodeId: string, version: number, changes: NodeChanges) =>
+  send<RegenerationSize & { node: TreeNode }>('PATCH', nodePath(treeId, nodeId), { version, ...changes }, 'The node could not be saved.')
+export const rerollNode = (treeId: string, nodeId: string) =>
+  send<RegenerationSize>('POST', `${nodePath(treeId, nodeId)}/reroll`, {}, 'The node could not be rerolled.')
+export const pinNode = (treeId: string, nodeId: string, pinned: boolean) =>
+  send<TreeNode>(pinned ? 'PUT' : 'DELETE', `${nodePath(treeId, nodeId)}/pin`, undefined, 'The pin could not be changed.')
+export const keepNode = (treeId: string, nodeId: string) =>
+  send<TreeNode>('POST', `${nodePath(treeId, nodeId)}/keep`, {}, 'The node could not be kept.')

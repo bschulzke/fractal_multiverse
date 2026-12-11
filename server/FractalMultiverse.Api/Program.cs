@@ -100,6 +100,7 @@ if (builder.Configuration.GetValue("Generation:RunWorker", true))
 builder.Services.AddScoped<ApiKeyService>();
 builder.Services.AddScoped<AccountService>();
 builder.Services.AddScoped<TreeService>();
+builder.Services.AddScoped<EditingService>();
 builder.Services.AddAppAuthentication(builder.Configuration, builder.Environment);
 builder.Services.AddAuthorization();
 
@@ -157,6 +158,7 @@ api.MapGet("/health", async (AppDbContext db, CancellationToken ct) =>
 api.MapAccountEndpoints();
 api.MapTreeEndpoints();
 api.MapGenerationEndpoints();
+api.MapEditingEndpoints();
 
 if (app.Environment.IsEnvironment("Testing"))
 {

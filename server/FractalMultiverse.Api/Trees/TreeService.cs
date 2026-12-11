@@ -20,7 +20,8 @@ public sealed record NodeDto(
     int Version,
     int SortOrder,
     DateTimeOffset CreatedAt,
-    string? Error);
+    string? Error,
+    bool Stale);
 
 public sealed record TreeDto(
     Guid Id,
@@ -169,7 +170,7 @@ public sealed class TreeService(AppDbContext db, TimeProvider clock)
             return TreeOutcome.NotFound;
         }
         // The user's row is locked, so no node can be added to this tree between the count and the delete.
-        var nodes = await db.Nodes.CountAsync(n => n.TreeId == treeId, ct);
+        var nodes = await db.Nodes.IgnoreQueryFilters().CountAsync(n => n.TreeId == treeId, ct);
         // Nodes and generation jobs go with the tree (ON DELETE CASCADE).
         await db.Trees.Where(t => t.Id == treeId).ExecuteDeleteAsync(ct);
         await AdjustCountAsync(userId, -nodes, ct);
@@ -367,10 +368,14 @@ public sealed class TreeService(AppDbContext db, TimeProvider clock)
                 .Select(n => ToDto(n, depths.GetValueOrDefault(n.Id)))]);
     }
 
-    private static NodeDto ToDto(Node n, int depth) => new(
-        n.Id, n.ParentId, depth, n.Title, n.Summary, n.TimeLabel, n.TimeOffset, n.Divergence,
-        Name(n.Origin), Name(n.Status), n.Pinned, n.Version, n.SortOrder, n.CreatedAt,
-        n.Status == NodeStatus.Error ? n.Error : null);
+    public static NodeDto ToDto(Node n, int depth)
+    {
+        ArgumentNullException.ThrowIfNull(n);
+        return new(
+            n.Id, n.ParentId, depth, n.Title, n.Summary, n.TimeLabel, n.TimeOffset, n.Divergence,
+            Name(n.Origin), Name(n.Status), n.Pinned, n.Version, n.SortOrder, n.CreatedAt,
+            n.Status == NodeStatus.Error ? n.Error : null, n.Stale);
+    }
 
     /// <summary>Enum values go over the API in lower case.</summary>
     private static string Name<TEnum>(TEnum value) where TEnum : struct, Enum => value.ToString().ToLowerInvariant();

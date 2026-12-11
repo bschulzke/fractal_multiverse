@@ -141,6 +141,13 @@ public sealed class GenerationService(AppDbContext db, TimeProvider clock, Gener
         {
             return new(GenerationOutcome.Conflict, Message: NotFailed);
         }
+        if (node.RegenerationKind is { } kind)
+        {
+            // A failed edit or reroll: run its regeneration again, from the tree as it is now.
+            await tx.RollbackAsync(ct);
+            return EditingService.ToGeneration(
+                await new EditingService(db, clock, signal).RetryAsync(userId, treeId, nodeId, kind, ct));
+        }
         var depth = await DepthOfAsync(node.Id, ct);
         var levels = RetryLevels(tree.GenerationMode, tree.Depth, depth);
         if (levels < 1)
