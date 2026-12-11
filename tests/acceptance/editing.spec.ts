@@ -1,8 +1,9 @@
 // Editing a node and regenerating below it (SPEC.md, "Editing and
 // regeneration"): what an edit saves, what it keeps, removes and regenerates,
-// in full and lazy mode, the size it reports before and after, the quota, the
-// version check, validation, and an edit that lands while the node's children
-// are being generated. The contract is in support/editing.ts and README.md,
+// in full and lazy mode, that nothing below the node changes until the new
+// generations are all done, the size it reports before and after, the quota,
+// the version check, validation, and an edit that lands while the node's
+// children are being generated. The contract is in support/editing.ts and README.md,
 // "Editing and regeneration".
 //
 // Every test scripts the fake Anthropic API's answers for its own key and
@@ -13,6 +14,7 @@ import { describe, type ApiResult } from './support/api.ts';
 import { accountSnapshot, query } from './support/db.ts';
 import { scriptMessages } from './support/fake-anthropic.ts';
 import {
+  apiShowsOldTreeProblems,
   beforeRegeneration,
   childrenOf,
   editAcceptedProblems,
@@ -74,7 +76,7 @@ const edited = (tag: string) => ({
 
 // ------------------------------------------------------------- the basics
 
-test('editing a generated node saves the new text, marks it edited with the next version, replaces everything below it with new generations, and changes nothing else', async ({ browser }) => {
+test('editing a generated node saves the new text, marks it edited with the next version, keeps the old branch in place until new generations are all done, then replaces it, and changes nothing else', async ({ browser }) => {
   test.setTimeout(120_000);
   const { s, key } = await userWithKey(browser);
   const { tree, nodes } = await generatedTree(s, key, { breadth: 2, depth: 3 }, 'base');
@@ -92,7 +94,8 @@ test('editing a generated node saves the new text, marks it edited with the next
   expect(await accountSnapshot(s.id), 'the preview changes nothing').toBe(account);
   expect((await claudeCalls(key)).length, 'the preview makes no Claude call').toBe(calls);
 
-  await scriptMessages(key, numberedAnswers(3, 2, 0, (i) => `regen.c${i}`));
+  // Each call takes 2.5 s, so the test can look at the tree while the regeneration is under way.
+  await scriptMessages(key, numberedAnswers(3, 2, 2_500, (i) => `regen.c${i}`));
   const text = edited('edit.A');
   const res = await editNode(s.api, tree.id, a.Id, { version: 1, ...text });
   expect(editAcceptedProblems(res, size, 'editing A'), 'PATCH answers 202 with the size and the edited node').toEqual([]);
@@ -105,6 +108,14 @@ test('editing a generated node saves the new text, marks it edited with the next
     stale: false,
   });
   expect({ timeLabel: node.timeLabel, timeOffset: node.timeOffset }, 'fields left out of the edit keep their values').toEqual({ timeLabel: a.TimeLabel, timeOffset: Number(a.TimeOffset) });
+
+  // While the new children are being generated, the old branch is still there, unchanged, and nothing new shows.
+  await waitFor(() => claudeCalls(key), (c) => c.length > calls, "the call for A's new children");
+  expect(await apiShowsOldTreeProblems(s.api, tree.id, a.Id, before), 'GET /api/trees/{id} during the regeneration').toEqual([]);
+  const during = (await nodesFromApi(s.api, tree.id)).find((n) => n.id === a.Id)!;
+  expect({ title: during.title, status: during.status }, 'A shows its new text, and that its children are being generated').toEqual({ title: text.title, status: expect.stringMatching(/^(pending|generating)$/) });
+  await waitFor(() => claudeCalls(key), (c) => c.length > calls + 1, 'the second wave of calls');
+  expect(await apiShowsOldTreeProblems(s.api, tree.id, a.Id, before), "after A's new children were generated, but before theirs were").toEqual([]);
 
   await settle([tree.id]);
   expect(await regenerationProblems(tree.id, a.Id, before, 'edit')).toEqual([]);
@@ -132,7 +143,7 @@ test('editing a generated node saves the new text, marks it edited with the next
   expect((await nodesFromApi(s.api, tree.id)).filter((n) => typeof n.stale !== 'boolean').length, 'every node in GET /api/trees/{id} has a boolean stale').toBe(0);
 });
 
-test('an edit keeps pinned and custom nodes and every node on the way to them, marks them stale, removes everything else below, and fills each kept node back up to the breadth', async ({ browser }) => {
+test('an edit keeps pinned and custom nodes and every node on the way to them, and once the new generations are done marks them stale, removes everything else below, and fills each kept node back up to the breadth', async ({ browser }) => {
   test.setTimeout(150_000);
   const { s, key } = await userWithKey(browser);
   const { tree, nodes } = await generatedTree(s, key, { breadth: 2, depth: 3 }, 'keep');
@@ -165,6 +176,8 @@ test('an edit keeps pinned and custom nodes and every node on the way to them, m
   const calls = (await claudeCalls(key)).length;
   const newSeed = 'An edited synthetic seed: the fixture town council votes against the bridge <edit.seed>.';
   expect(editAcceptedProblems(await editNode(s.api, tree.id, seed.Id, { version: 1, summary: newSeed }), size, 'editing the seed')).toEqual([]);
+  await waitFor(() => claudeCalls(key), (c) => c.length >= calls + 4, 'the first wave of calls');
+  expect(await apiShowsOldTreeProblems(s.api, tree.id, seed.Id, before), 'nothing is removed or marked stale while the regeneration is under way').toEqual([]);
   await settle([tree.id]);
 
   expect(await regenerationProblems(tree.id, seed.Id, before, 'edit')).toEqual([]);
@@ -376,7 +389,7 @@ test('without a key an edit is refused like any other creation, and changes noth
 
 // ------------------------------------------------------------------ quota
 
-test('an edit whose regeneration would go over the node cap is refused with both numbers and changes nothing; the nodes it removes count as room', async ({ browser }) => {
+test('an edit whose regeneration would go over the node cap is refused with both numbers and changes nothing; the nodes it would remove do not count as room, since they stay until it is done', async ({ browser }) => {
   test.setTimeout(90_000);
   const { s, key } = await userWithKey(browser);
   // Seed, A1, A2; then A2 is deleted, so editing the seed removes A1 and asks for 2 new children.
@@ -384,10 +397,10 @@ test('an edit whose regeneration would go over the node cap is refused with both
   const seed = nodes.find((n) => n.depth === 0)!;
   const [, a2] = nodes.filter((n) => n.depth === 1);
   expectStatus(await deleteNode(s.api, tree.id, a2!.Id), 204, 'deleting A2');
-  const filler = await seedFillerTree(s.id, NODE_CAP - (await nodeCountOf(s.id)));
-  expect(await nodeCountOf(s.id)).toBe(NODE_CAP);
+  const filler = await seedFillerTree(s.id, NODE_CAP - 1 - (await nodeCountOf(s.id)));
+  expect(await nodeCountOf(s.id)).toBe(NODE_CAP - 1);
 
-  // remaining = 5,000 − 5,000 + 1 removed = 1, requested 2.
+  // remaining = 5,000 − 4,999 = 1, requested 2. A1 stays until the new children exist, so it isn't room.
   const before = await beforeRegeneration(tree.id, seed.Id);
   expect(sizeOf(before.plan)).toEqual({ projectedNodes: 2, projectedCalls: 1, removedNodes: 1 });
   const account = await accountSnapshot(s.id);
@@ -398,7 +411,7 @@ test('an edit whose regeneration would go over the node cap is refused with both
   expect(await accountSnapshot(s.id), 'a refused edit saves nothing, removes nothing and starts nothing').toBe(account);
   expect((await claudeCalls(key)).length).toBe(calls);
 
-  // Free one node: now it fits exactly, and ends at the cap.
+  // Free one node: now it fits exactly. The account reaches the cap while both branches exist, and ends one below it.
   const [leaf] = await query<{ Id: string }>(`SELECT "Id" FROM nodes WHERE "TreeId" = $1 AND "ParentId" = $2 LIMIT 1`, [filler.treeId, filler.seedId]);
   await removeLeavesDirectly(s.id, [leaf!.Id]);
   await scriptMessages(key, [childrenAnswer(2, 'cap.ok')]);
@@ -406,7 +419,7 @@ test('an edit whose regeneration would go over the node cap is refused with both
   expect(editAcceptedProblems(await editNode(s.api, tree.id, seed.Id, { version: 1, summary: 'Just fits <cap.ok>' }), sizeOf(after.plan), 'the same edit with room for it')).toEqual([]);
   await settle([tree.id]);
   expect(await regenerationProblems(tree.id, seed.Id, after, 'edit')).toEqual([]);
-  expect(await nodeCountOf(s.id), 'the account ends at the cap').toBe(NODE_CAP);
+  expect(await nodeCountOf(s.id), 'A1 is gone and two new children are there: one below the cap').toBe(NODE_CAP - 1);
   expect(await invariantProblems(s.id)).toEqual([]);
 });
 

@@ -27,7 +27,7 @@ test('a user edits a node from the tree page, sees what will be regenerated and 
   const { tree, nodes } = await generatedTree(s, key, { breadth: 2, depth: 2 }, 'pgedit');
   const a = nodes.find((n) => n.depth === 1)!;
   const oldChildren = childrenOf(nodes, a.Id);
-  await scriptMessages(key, [childrenAnswer(2, 'pgedit.new', 1_500)]);
+  await scriptMessages(key, [childrenAnswer(2, 'pgedit.new', 3_000)]);
   const page = s.visitor.page;
   await page.goto(`/trees/${tree.id}`);
   await expect(nodeEl(page, a.Id), 'the node is on the page').toContainText(a.Title);
@@ -43,6 +43,7 @@ test('a user edits a node from the tree page, sees what will be regenerated and 
   await page.getByLabel('Title', { exact: true }).fill('The bridge vote is delayed');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(nodeEl(page, a.Id), 'the node shows its new title').toContainText('The bridge vote is delayed');
+  for (const old of oldChildren) await expect(nodeEl(page, old.Id), `old child ${old.Title} stays until the new ones are ready`).toContainText(old.Title, { timeout: 1_000 });
   for (const title of titlesOf('pgedit.new', 2)) await expect(page.getByText(title, { exact: true }), `new child ${title} appears`).toBeVisible({ timeout: 20_000 });
   for (const old of oldChildren) await expect(nodeEl(page, old.Id), `old child ${old.Title} is gone from the page`).toHaveCount(0);
   await settle([tree.id]);
