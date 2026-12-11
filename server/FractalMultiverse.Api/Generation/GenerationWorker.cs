@@ -170,8 +170,7 @@ public sealed partial class GenerationWorker(
             }
             // Malformed or transient: worth another call, if the job has one left.
             var wait = WaitBeforeRetry(last);
-            // CANARY (b), to be reverted: no retry after the first call.
-            if (attempt >= 1 || wait is null)
+            if (attempt >= JobStore.MaxCallsPerJob || wait is null)
             {
                 break;
             }
