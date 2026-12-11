@@ -28,6 +28,66 @@ describe('rules', () => {
     }
   });
 
+  // What tesseract 5.3.4 (`--psm 11`, as the gate runs it) read from canary-style
+  // screenshots of four freshly generated fake keys, after the "api03-" part.
+  // Each has one symbol misread in the first two random characters (# for f,
+  // ¥ for Y or f, £ for E), which the exact-text pattern can't get past. The
+  // canary failed this way in 5 of 71 CI runs between Dec 9 and Dec 11.
+  const missedBefore = [
+    'P#3s3oRRISAyFB1boK- ymxu9c9_h79j SBWXAFY784VbYGGSdSntaz9sk3-9dH-gycocUpAV66SgPsHlpEEaJ62t repTtNAA',
+    'j¥0G-o88DyQt4rrn3-_PHNJ-JvYBHBXWyLU-ZM4tGA9db tMtkXZSXAZGQWSQL pki j LqxviD5290 j s20w4S.IFnPwZaumtAA',
+    '£97tRSSZ6hkWipFbjmTRNWQ6ésm_LMt7GvuvHgV2c39Z188EwfneCJV_IZ4saquu99ESy8-wtLKHFSUN-jBKkLmcHAr2ArAA',
+    'L¥QF2TVANOT9mkhG0e91F64iV7cU6T fd1waanPTO7 qcOdQFF17BQ6uonJALg93fRIKYs j4zqnkn7L7qlnG1rCHPItpuOUAA',
+  ];
+  const prefix = ['sk', 'ant', 'api03', ''].join('-');
+
+  test('keys that OCR actually misread in canary screenshots are caught', () => {
+    for (const body of missedBefore) {
+      assert.deepEqual(rules(`Leaked key: ${prefix}${body}`, { ocr: true }), ['anthropic-key'], body);
+    }
+  });
+
+  test('a key is caught in OCR text when its "s" is misread or lost to the word before it', () => {
+    const rest = ['ant', 'api03', randomBytes(72).toString('base64url').slice(0, 93) + 'AA'].join('-');
+    for (const text of [`Leaked ke’\n\nk-${rest}`, `5k-${rest}`, `$k-${rest}`, `Key:sk-${rest}`, `keysk-${rest}`]) {
+      assert.deepEqual(rules(text, { ocr: true }), ['anthropic-key'], text.slice(0, 16));
+    }
+    // A lone "k" counts only at the start of a word.
+    assert.deepEqual(rules(`walk-${rest}`, { ocr: true }), []);
+  });
+
+  test('exact text stays strict: the same misread keys in a file are not keys', () => {
+    for (const body of missedBefore) assert.deepEqual(rules(`Leaked key: ${prefix}${body}`), [], body);
+  });
+
+  test('in OCR text, a key is caught whichever one character is misread as a symbol', () => {
+    const key = realKey();
+    const first = 'sk-ant-'.length;
+    // Punctuation can't stand for the first character (see the next test), only for later ones.
+    const symbols = ['#', '¥', '£', 'é', '§', '|', '°', '«', '@', '%'];
+    const punctuation = ['.', ',', '(', ':', '"'];
+    for (const junk of [...symbols, ...punctuation]) {
+      for (let i = punctuation.includes(junk) ? first + 1 : first; i < key.length; i++) {
+        const misread = key.slice(0, i) + junk + key.slice(i + 1);
+        assert.deepEqual(rules(misread, { ocr: true }), ['anthropic-key'], `${junk} at ${i}`);
+      }
+    }
+  });
+
+  test('in OCR text, fixtures, redacted keys, hints and prose about the prefix are allowed', () => {
+    for (const ok of [
+      'sk-ant-FIXTURE-abc123def456',
+      'sk - ant - FIXTURE - abc123def456',
+      'sk-ant-[REDACTED]',
+      'Key on file: sk-ant…AA',
+      'Key on file: sk-ant-...wxyzAA',
+      'no app log line contains "sk-ant-" after every kind of key operation',
+      'the prefix sk-ant- alone',
+    ]) {
+      assert.deepEqual(rules(ok, { ocr: true }), [], ok);
+    }
+  });
+
   test('fixture keys and redacted keys are allowed, however they are separated', () => {
     for (const ok of ['sk-ant-FIXTURE-abc123def456', 'sk-ant-[REDACTED]', 'sk - ant - FIXTURE - abc123def456', 'the prefix sk-ant- alone']) {
       assert.deepEqual(rules(ok), [], ok);
