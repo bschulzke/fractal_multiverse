@@ -37,6 +37,12 @@ public sealed class RetryDelay(TimeProvider clock) : IRetryDelay
     public Task WaitAsync(TimeSpan delay, CancellationToken ct) => Task.Delay(delay, clock, ct);
 }
 
+/// <summary>How often the worker looks at the queue, sweeps abandoned jobs and renews a running job's lease.</summary>
+public sealed record WorkerTimings(TimeSpan Poll, TimeSpan Sweep, TimeSpan Renew)
+{
+    public static WorkerTimings Default { get; } = new(GenerationWorker.PollInterval, GenerationWorker.SweepInterval, GenerationWorker.RenewInterval);
+}
+
 /// <summary>
 /// Runs generation jobs (tests/acceptance/README.md, "Jobs", "Calls in flight", "Retries"). One dispatcher
 /// claims jobs oldest first and starts each one's Claude call in the background. It claims the next job only
@@ -51,7 +57,8 @@ public sealed partial class GenerationWorker(
     IModelCatalog models,
     IDataProtectionProvider dataProtection,
     IRetryDelay delay,
-    ILogger<GenerationWorker> logger) : BackgroundService
+    ILogger<GenerationWorker> logger,
+    WorkerTimings? timings = null) : BackgroundService
 {
     public static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(500);
     public static readonly TimeSpan SweepInterval = TimeSpan.FromSeconds(5);
@@ -62,6 +69,7 @@ public sealed partial class GenerationWorker(
     public static readonly TimeSpan MaxRetryAfter = TimeSpan.FromSeconds(60);
 
     private readonly IDataProtector _protector = dataProtection.CreateProtector(ApiKeyService.ProtectorPurpose);
+    private readonly WorkerTimings _timings = timings ?? WorkerTimings.Default;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -73,7 +81,7 @@ public sealed partial class GenerationWorker(
                 if (DateTimeOffset.UtcNow >= nextSweep)
                 {
                     await store.SweepAbandonedAsync(stoppingToken);
-                    nextSweep = DateTimeOffset.UtcNow + SweepInterval;
+                    nextSweep = DateTimeOffset.UtcNow + _timings.Sweep;
                 }
                 if (await store.ClaimAsync(stoppingToken) is { } job)
                 {
@@ -84,7 +92,7 @@ public sealed partial class GenerationWorker(
                 }
                 else
                 {
-                    await signal.WaitAsync(PollInterval, stoppingToken);
+                    await signal.WaitAsync(_timings.Poll, stoppingToken);
                 }
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -95,7 +103,7 @@ public sealed partial class GenerationWorker(
             {
                 // The database may be briefly unreachable; the queue is still there when it's back.
                 LogWorkerFailed(logger, ex.GetType().Name);
-                await Task.Delay(PollInterval, stoppingToken).ContinueWith(_ => { }, TaskScheduler.Default);
+                await Task.Delay(_timings.Poll, stoppingToken).ContinueWith(_ => { }, TaskScheduler.Default);
             }
         }
     }
@@ -189,7 +197,7 @@ public sealed partial class GenerationWorker(
         {
             while (true)
             {
-                await Task.Delay(RenewInterval, stop);
+                await Task.Delay(_timings.Renew, stop);
                 if (!await store.RenewAsync(job, stop))
                 {
                     // Cancelled (the key was deleted) or taken back: stop the call; its result can't be saved anyway.
