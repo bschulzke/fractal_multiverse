@@ -85,6 +85,30 @@ export const matrix: MatrixEntry[] = [
     why: "Generates a failed node's children again with the owner's key",
     body: () => ({}),
   },
+  {
+    method: 'PATCH',
+    route: '/api/trees/{treeId}/nodes/{nodeId}',
+    access: 'owner',
+    why: "Edits a node and regenerates below it with the owner's key",
+    body: () => ({ version: 1, title: 'Edited by the matrix test' }),
+  },
+  { method: 'GET', route: '/api/trees/{treeId}/nodes/{nodeId}/regeneration', access: 'owner', why: 'Shows what an edit or reroll of the node would add, remove and call' },
+  {
+    method: 'POST',
+    route: '/api/trees/{treeId}/nodes/{nodeId}/reroll',
+    access: 'owner',
+    why: "Regenerates below a node, leaving the node as it is, with the owner's key",
+    body: () => ({}),
+  },
+  { method: 'PUT', route: '/api/trees/{treeId}/nodes/{nodeId}/pin', access: 'owner', why: 'Pins a node so regeneration above it keeps it' },
+  { method: 'DELETE', route: '/api/trees/{treeId}/nodes/{nodeId}/pin', access: 'owner', why: 'Unpins a node' },
+  {
+    method: 'POST',
+    route: '/api/trees/{treeId}/nodes/{nodeId}/keep',
+    access: 'owner',
+    why: "Clears a stale node's flag, keeping it as it is",
+    body: () => ({}),
+  },
   { method: 'GET', route: '/api/trees/{treeId}/events', access: 'owner', why: "Live updates (server-sent events) for the owner's tree: new nodes and status changes" },
 ];
 
