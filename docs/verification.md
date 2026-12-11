@@ -186,7 +186,7 @@ On a pull request, the job tests only part of the server when it safely can, bec
 - If the pull request changes nothing on the server except mutated source files and test files named `*Tests.cs`, Stryker runs with `--since` against the pull request's base commit. It tests the planted bugs in changed source files and the ones covered by changed tests.
 - `tools/evidence/mutation-baseline.mjs` fills in every other result from master's full run at that commit, and the 80% threshold applies to the merged whole-server score. A reused result keeps the reason "Reused from the full run on master" in the report, and the evidence page says how many were reused.
 - A result is reused only if the file's source is identical, exactly one bug in master's run matches it, and every test that caught it on master still covers that code. A covered bug that no test covers any more counts as not caught.
-- If the incremental run fails or any result can't be reused, the job falls back to a full run. It also runs in full when there's no baseline for the base commit, or when the pull request changes anything else on the server: project files, settings, test helpers, or the excluded setup files above.
+- If the incremental run fails or any result can't be reused, the job falls back to a full run. It also runs in full when no full run on master has been saved yet, or when the pull request changes anything else on the server: project files, settings, test helpers, or the excluded setup files above.
 
 Limits:
 
