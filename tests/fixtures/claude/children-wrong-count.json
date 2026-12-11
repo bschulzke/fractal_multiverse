@@ -1,0 +1,42 @@
+{
+  "description": "The generation tool is called with two children when three were asked for. Malformed: must be rejected (and retried once). Use with a breadth-3 tree. Its text carries the marker RAWMARK, so a test can check that none of it is stored or shown to the user.",
+  "source": "hand-written: a model ignoring the schema's item count can't be produced on demand",
+  "status": 200,
+  "body": {
+    "id": "msg_fixture_template",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "toolu_fixture_01",
+        "name": "record_children",
+        "input": {
+          "children": [
+            {
+              "title": "RAWMARK alternate 1: the council splits the vote",
+              "summary": "RAWMARK synthetic summary 1. The fixture town council splits on the bridge vote and the project stalls.",
+              "timeLabel": "Year 1",
+              "timeOffset": 1,
+              "divergence": "RAWMARK the vote splits differently (1)"
+            },
+            {
+              "title": "RAWMARK alternate 2: the council splits the vote",
+              "summary": "RAWMARK synthetic summary 2. The fixture town council splits on the bridge vote and the project stalls.",
+              "timeLabel": "Year 2",
+              "timeOffset": 2,
+              "divergence": "RAWMARK the vote splits differently (2)"
+            }
+          ]
+        }
+      }
+    ],
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "usage": {
+      "input_tokens": 900,
+      "output_tokens": 600
+    }
+  }
+}

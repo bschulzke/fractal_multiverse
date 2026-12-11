@@ -4,6 +4,7 @@ using FractalMultiverse.Api.Auth;
 using FractalMultiverse.Api.Configuration;
 using FractalMultiverse.Api.Data;
 using FractalMultiverse.Api.Endpoints;
+using FractalMultiverse.Api.Generation;
 using FractalMultiverse.Api.Logging;
 using FractalMultiverse.Api.Trees;
 using Microsoft.AspNetCore.DataProtection;
@@ -60,6 +61,42 @@ builder.Services.AddHttpClient<IAnthropicKeyValidator, AnthropicKeyValidator>(ht
     http.BaseAddress = new Uri(anthropicBaseUrl.TrimEnd('/') + "/");
     http.Timeout = TimeSpan.FromSeconds(15);
 });
+// Calls to Claude carry the user's key, anthropic-version and content headers, and nothing else:
+// no trace context (traceparent), which would tie a call to this app's requests.
+static SocketsHttpHandler AnthropicHandler() => new()
+{
+    ActivityHeadersPropagator = null,
+    PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+};
+builder.Services.AddHttpClient(ClaudeClient.HttpClientName, http =>
+{
+    http.BaseAddress = new Uri(anthropicBaseUrl.TrimEnd('/') + "/");
+    // ClaudeClient applies Anthropic:TimeoutSeconds to each call itself.
+    http.Timeout = Timeout.InfiniteTimeSpan;
+}).ConfigurePrimaryHttpMessageHandler(AnthropicHandler);
+builder.Services.AddHttpClient(nameof(ModelCatalog), http =>
+{
+    http.BaseAddress = new Uri(anthropicBaseUrl.TrimEnd('/') + "/");
+    http.Timeout = TimeSpan.FromSeconds(15);
+}).ConfigurePrimaryHttpMessageHandler(AnthropicHandler);
+builder.Services.AddSingleton(ClaudeClientOptions.From(builder.Configuration));
+builder.Services.AddSingleton<IClaudeClient>(sp => new ClaudeClient(
+    sp.GetRequiredService<IHttpClientFactory>().CreateClient(ClaudeClient.HttpClientName),
+    sp.GetRequiredService<ClaudeClientOptions>()));
+// One models list per app, read at most once a day.
+builder.Services.AddSingleton<IModelCatalog>(sp => new ModelCatalog(
+    sp.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(ModelCatalog)),
+    sp.GetRequiredService<TimeProvider>()));
+builder.Services.AddSingleton<GenerationSignal>();
+builder.Services.AddSingleton<JobStore>();
+builder.Services.AddSingleton<IRetryDelay, RetryDelay>();
+builder.Services.AddSingleton<TreeEventHub>();
+builder.Services.AddScoped<GenerationService>();
+builder.Services.AddHostedService<TreeEventListener>();
+if (builder.Configuration.GetValue("Generation:RunWorker", true))
+{
+    builder.Services.AddHostedService<GenerationWorker>();
+}
 builder.Services.AddScoped<ApiKeyService>();
 builder.Services.AddScoped<AccountService>();
 builder.Services.AddScoped<TreeService>();
@@ -95,7 +132,9 @@ var app = builder.Build();
 if (app.Configuration.GetValue<bool>("Database:EnsureCreated"))
 {
     using var scope = app.Services.CreateScope();
-    await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.EnsureCreatedAsync();
+    var database = scope.ServiceProvider.GetRequiredService<AppDbContext>().Database;
+    await database.EnsureCreatedAsync();
+    await database.ExecuteSqlRawAsync(AppDbContext.AddedColumnsSql);
 }
 
 app.UseForwardedHeaders();
@@ -117,6 +156,7 @@ api.MapGet("/health", async (AppDbContext db, CancellationToken ct) =>
 
 api.MapAccountEndpoints();
 api.MapTreeEndpoints();
+api.MapGenerationEndpoints();
 
 if (app.Environment.IsEnvironment("Testing"))
 {

@@ -11,11 +11,51 @@
 // Each check returns a list of problems; an empty list means the shape is fine.
 // Unknown response fields are allowed (the API adds fields over time); unknown
 // request fields are not (the API rejects them too).
+//
+// Some rules depend on the model (MODEL_RULES): what one model accepts, another
+// refuses. Every model the fake serves has an entry, and the weekly smoke test
+// checks the newest real model of each family against its entry.
 
 const REQUEST_FIELDS = new Set([
   'model', 'max_tokens', 'messages', 'system', 'tools', 'tool_choice', 'temperature', 'top_p', 'top_k',
-  'stop_sequences', 'metadata', 'stream', 'thinking', 'service_tier',
+  'stop_sequences', 'metadata', 'stream', 'thinking', 'service_tier', 'output_config',
 ]);
+const EFFORTS = new Set(['low', 'medium', 'high', 'xhigh', 'max']);
+
+/**
+ * What each model refuses with a 400, beyond the shape every model shares:
+ * - forcedToolChoice: accepts tool_choice of type "tool" or "any";
+ * - samplingParams: accepts temperature, top_p and top_k;
+ * - prefill: accepts a conversation that ends with an assistant turn.
+ * Sources: Anthropic's migration guides for Claude Opus 5.5, Sonnet 5.5 and
+ * Haiku 5.5. The 5.5 entries are the real models' IDs, and the weekly smoke
+ * test checks them against the real API. The rest are models only the fake
+ * serves (several per family, for the newest-model tests), with the older
+ * generation's rules.
+ */
+export const MODEL_RULES = {
+  'claude-opus-5-5': { forcedToolChoice: false, samplingParams: false, prefill: false },
+  'claude-sonnet-5-5': { forcedToolChoice: false, samplingParams: false, prefill: false },
+  'claude-haiku-5-5': { forcedToolChoice: true, samplingParams: false, prefill: false },
+  'claude-opus-5-1': { forcedToolChoice: true, samplingParams: true, prefill: true },
+  'claude-sonnet-5-1': { forcedToolChoice: true, samplingParams: true, prefill: true },
+  'claude-sonnet-5-0': { forcedToolChoice: true, samplingParams: true, prefill: true },
+  'claude-haiku-5-0': { forcedToolChoice: true, samplingParams: true, prefill: true },
+  'claude-opus-4-9': { forcedToolChoice: true, samplingParams: true, prefill: true },
+};
+
+/** JSON Schema keywords a strict tool can't use. Anthropic's SDKs strip them before sending, and the API documents no support for them. */
+const STRICT_UNSUPPORTED = ['minLength', 'maxLength', 'minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum', 'multipleOf', 'maxItems'];
+
+/** Problems with a strict tool's input_schema: every object closed, and no keyword strict mode can't honour. */
+function strictSchemaProblems(schema, at, problems) {
+  if (!isObject(schema)) return;
+  if (schema.type === 'object' && schema.additionalProperties !== false) problems.push(`${at}: strict tool schemas need additionalProperties: false on every object`);
+  for (const k of STRICT_UNSUPPORTED) if (k in schema) problems.push(`${at}.${k}: not supported in a strict tool's schema`);
+  if (isInt(schema.minItems) && schema.minItems > 1) problems.push(`${at}.minItems: a strict tool's schema supports only 0 or 1`);
+  for (const [k, v] of Object.entries(isObject(schema.properties) ? schema.properties : {})) strictSchemaProblems(v, `${at}.properties.${k}`, problems);
+  if (schema.items !== undefined) strictSchemaProblems(schema.items, `${at}.items`, problems);
+}
 const TOOL_NAME = /^[a-zA-Z0-9_-]{1,64}$/;
 const STOP_REASONS = new Set(['end_turn', 'max_tokens', 'stop_sequence', 'tool_use', 'pause_turn', 'refusal', 'model_context_window_exceeded']);
 /** HTTP status for each error type the API documents. */
@@ -119,6 +159,8 @@ export function checkRequest(body) {
         toolNames.add(t.name);
         if (t.description !== undefined && typeof t.description !== 'string') problems.push(`${at}.description must be a string`);
         if (!isObject(t.input_schema) || t.input_schema.type !== 'object') problems.push(`${at}.input_schema must be a JSON schema with type "object"`);
+        if (t.strict !== undefined && typeof t.strict !== 'boolean') problems.push(`${at}.strict must be true or false`);
+        if (t.strict === true) strictSchemaProblems(t.input_schema, `${at}.input_schema`, problems);
       });
     }
   }
@@ -131,6 +173,32 @@ export function checkRequest(body) {
       problems.push(`tool_choice names tool "${c.name}", which is not in tools`);
     } else if (c.type !== 'none' && toolNames.size === 0) {
       problems.push('tool_choice needs tools');
+    }
+  }
+
+  if (body.output_config !== undefined) {
+    const o = body.output_config;
+    if (!isObject(o)) problems.push('output_config must be an object');
+    else {
+      for (const k of Object.keys(o)) if (k !== 'effort' && k !== 'format') problems.push(`output_config.${k}: Extra inputs are not permitted`);
+      if (o.effort !== undefined && !EFFORTS.has(o.effort)) problems.push(`output_config.effort must be one of ${[...EFFORTS].join(', ')}`);
+      if (o.format !== undefined && !(isObject(o.format) && o.format.type === 'json_schema' && isObject(o.format.schema))) problems.push('output_config.format must be { type: "json_schema", schema }');
+    }
+  }
+
+  // Rules that depend on the model (MODEL_RULES). An unknown model is the server's 404, not a shape problem.
+  const rules = MODEL_RULES[body.model];
+  if (rules) {
+    const c = body.tool_choice;
+    if (!rules.forcedToolChoice && isObject(c) && (c.type === 'tool' || c.type === 'any')) {
+      problems.push('tool_choice: type "tool" and "any" are not supported for this model.');
+    }
+    if (!rules.samplingParams) {
+      for (const k of ['temperature', 'top_p', 'top_k']) if (body[k] !== undefined) problems.push(`${k}: sampling parameters are not supported for this model.`);
+    }
+    const last = Array.isArray(body.messages) ? body.messages[body.messages.length - 1] : undefined;
+    if (!rules.prefill && isObject(last) && last.role === 'assistant') {
+      problems.push('This model does not support assistant message prefill. The conversation must end with a user message.');
     }
   }
 

@@ -2,6 +2,7 @@ using System.Net;
 using System.Security.Cryptography;
 using FractalMultiverse.Api.ApiKeys;
 using FractalMultiverse.Api.Domain;
+using FractalMultiverse.Api.Generation;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 
@@ -408,7 +409,7 @@ public class AccountEndpointsTests(AppHost app) : IClassFixture<AppHost>
     // --- Deleting the key -------------------------------------------------
 
     [Fact]
-    public async Task DeletingYourKeyReturns204RemovesItAndCancelsYourQueuedJobsOnly()
+    public async Task DeletingYourKeyReturns204RemovesItAndCancelsYourQueuedAndRunningJobsOnly()
     {
         var user = await app.SignInAsync();
         var other = await app.SignInAsync();
@@ -423,8 +424,12 @@ public class AccountEndpointsTests(AppHost app) : IClassFixture<AppHost>
         await using var ctx = app.NewContext();
         var statuses = await ctx.GenerationJobs.ToDictionaryAsync(j => j.Id, j => j.Status, Ct);
         Assert.Equal(JobStatus.Cancelled, statuses[mine]);
-        Assert.Equal(JobStatus.Running, statuses[running]);
+        Assert.Equal(JobStatus.Cancelled, statuses[running]);
         Assert.Equal(JobStatus.Queued, statuses[theirs]);
+        // The parent of a cancelled job says why, and offers retry.
+        var parent = await ctx.GenerationJobs.Where(j => j.Id == mine).Select(j => j.ParentNodeId).SingleAsync(Ct);
+        var node = await ctx.Nodes.SingleAsync(n => n.Id == parent, Ct);
+        Assert.Equal((NodeStatus.Error, GenerationMessages.KeyDeleted), (node.Status, node.Error));
 
         // Deleting again, with no key left, still succeeds.
         using var again = await user.Client.DeleteAsync(KeyPath(user.Id), Ct);
@@ -453,7 +458,7 @@ public class AccountEndpointsTests(AppHost app) : IClassFixture<AppHost>
         await using var ctx = app.NewContext();
         var now = DateTimeOffset.UtcNow;
         var tree = new Tree { Id = Guid.NewGuid(), UserId = user, Title = "Jobs", Breadth = 2, Depth = 2, CreatedAt = now, UpdatedAt = now };
-        var seed = new Node { Id = Guid.NewGuid(), TreeId = tree.Id, Title = "Seed", Origin = NodeOrigin.Custom, Status = NodeStatus.Ready, CreatedAt = now };
+        var seed = new Node { Id = Guid.NewGuid(), TreeId = tree.Id, Title = "Seed", Origin = NodeOrigin.Custom, Status = NodeStatus.Generating, CreatedAt = now };
         var queued = new GenerationJob { Id = Guid.NewGuid(), TreeId = tree.Id, ParentNodeId = seed.Id, ParentVersion = 1, Status = JobStatus.Queued, CreatedAt = now };
         var running = new GenerationJob { Id = Guid.NewGuid(), TreeId = tree.Id, ParentNodeId = seed.Id, ParentVersion = 1, Status = JobStatus.Running, CreatedAt = now };
         ctx.Trees.Add(tree);

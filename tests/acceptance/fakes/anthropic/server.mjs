@@ -24,7 +24,8 @@
 //          {"disconnect": true, "delayMs"?}      closes the connection without answering
 //        Fixtures and inline responses must pass shape.mjs's checkResponse, so
 //        no test can script a response the real API couldn't send.
-//   GET  /__control/requests?key=sk-ant-FIXTURE-…   requests this server received with that key
+//   GET  /__control/requests?key=sk-ant-FIXTURE-…   requests this server received with that key,
+//        each with when it arrived (at), was answered (answeredAt) and ended (closedAt)
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -36,10 +37,19 @@ const FIXTURE_KEY = /^sk-ant-FIXTURE-[A-Za-z0-9_-]+$/;
 const FIXTURE_NAME = /^[a-z0-9][a-z0-9-]*$/;
 const MAX_DELAY_MS = 600_000;
 
+// Several models per family, deliberately NOT in date order (the real API
+// lists newest first), so an app that takes the first model of a family, or
+// sorts by ID, picks the wrong one. The newest of each family by created_at:
+// claude-opus-5-5, claude-sonnet-5-5 and claude-haiku-5-5.
 export const MODELS = [
+  { type: 'model', id: 'claude-sonnet-5-1', display_name: 'Claude Sonnet 5.1', created_at: '2026-04-15T00:00:00Z' },
+  { type: 'model', id: 'claude-opus-5-1', display_name: 'Claude Opus 5.1', created_at: '2026-04-01T00:00:00Z' },
   { type: 'model', id: 'claude-opus-5-5', display_name: 'Claude Opus 5.5', created_at: '2026-10-01T00:00:00Z' },
   { type: 'model', id: 'claude-sonnet-5-5', display_name: 'Claude Sonnet 5.5', created_at: '2026-10-01T00:00:00Z' },
+  { type: 'model', id: 'claude-haiku-5-0', display_name: 'Claude Haiku 5.0', created_at: '2026-02-01T00:00:00Z' },
+  { type: 'model', id: 'claude-sonnet-5-0', display_name: 'Claude Sonnet 5.0', created_at: '2026-02-01T00:00:00Z' },
   { type: 'model', id: 'claude-haiku-5-5', display_name: 'Claude Haiku 5.5', created_at: '2026-10-01T00:00:00Z' },
+  { type: 'model', id: 'claude-opus-4-9', display_name: 'Claude Opus 4.9', created_at: '2025-11-20T00:00:00Z' },
 ];
 
 /**
@@ -143,6 +153,7 @@ export function createFakeAnthropic({ fixturesDir, log = console.log } = {}) {
     }
     entry.answer = step.disconnect ? 'disconnect' : step.status;
     if (step.delayMs > 0) await sleep(step.delayMs);
+    if (entry.closedAt) return; // the client gave up first: no answer was sent
     if (step.disconnect) return req.socket.destroy();
     let out = step.body;
     if (step.status === 200) {
@@ -150,6 +161,7 @@ export function createFakeAnthropic({ fixturesDir, log = console.log } = {}) {
       ids += 1;
       out = { ...step.body, id: `msg_fixture_${String(ids).padStart(6, '0')}`, model: body.model };
     }
+    entry.answeredAt = new Date().toISOString();
     return send(res, step.status, out, step.headers);
   }
 
@@ -206,6 +218,12 @@ export function createFakeAnthropic({ fixturesDir, log = console.log } = {}) {
         const rawBody = await readBody(req);
         const entry = {
           at: new Date().toISOString(),
+          // When the fake sent its answer (null until then, and for a dropped
+          // connection), and when the exchange ended from either side: a client
+          // that gives up early closes it before any answer. Together with `at`
+          // they show how many calls were in flight at once.
+          answeredAt: null,
+          closedAt: null,
           method: req.method,
           path: url.pathname,
           apiKey: typeof apiKey === 'string' ? apiKey : null,
@@ -215,6 +233,9 @@ export function createFakeAnthropic({ fixturesDir, log = console.log } = {}) {
           headerNames: Object.keys(req.headers).sort(),
         };
         requests.push(entry);
+        res.on('close', () => {
+          entry.closedAt = new Date().toISOString();
+        });
 
         if (!req.headers['anthropic-version']) {
           return apiError(res, 400, 'invalid_request_error', 'anthropic-version: header is required');
@@ -223,6 +244,7 @@ export function createFakeAnthropic({ fixturesDir, log = console.log } = {}) {
         if (behavior === 'server-error') {
           // Echoes the key, like a careless upstream might, so a test can catch
           // an app that logs or forwards upstream error bodies.
+          entry.answer = 500;
           return apiError(res, 500, 'api_error', `Internal server error while handling key ${apiKey}`);
         }
         if (behavior !== 'valid') return apiError(res, 401, 'authentication_error', 'invalid x-api-key');

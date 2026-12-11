@@ -27,6 +27,8 @@ public sealed class SchemaDatabase : IAsyncDisposable
 
     public AppDbContext NewContext() => new(_options);
 
+    public string ConnectionString => _db.ConnectionString;
+
     public async Task<Guid[]> AddUsersAsync(int count)
     {
         await using var ctx = NewContext();
