@@ -8,7 +8,8 @@ namespace FractalMultiverse.Api.Generation;
 /// Nodes reserved by accepted generation still under way (tests/acceptance/README.md, "Quota"). Each queued
 /// or running job will add its parent's children and, through the jobs it queues, the levels below them:
 /// b + … + b^Levels nodes. A job that saves its children turns b of them into NodeCount and passes the rest
-/// on to its child jobs, so the total stays the same until the generation ends.
+/// on to its child jobs, so the total stays the same until the generation ends. A regeneration's job may ask
+/// for fewer than b children (its Count): it reserves those and, for each, the levels below.
 /// </summary>
 public static class GenerationQuota
 {
@@ -18,15 +19,21 @@ public static class GenerationQuota
         return activeJobs.Sum(j => TreeSize.Nodes(j.Breadth, j.Levels));
     }
 
+    public static long ReservedByJob(IEnumerable<(int Breadth, int Levels, int? Count)> activeJobs)
+    {
+        ArgumentNullException.ThrowIfNull(activeJobs);
+        return activeJobs.Sum(j => RegenerationPlan.Reservation(j.Breadth, j.Levels, j.Count));
+    }
+
     /// <summary>The user's reservation. Call it with the user's row locked, so it can't change before the caller's write.</summary>
     public static async Task<int> ReservedAsync(AppDbContext db, Guid userId, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(db);
         var jobs = await db.GenerationJobs
             .Where(j => j.Status == JobStatus.Queued || j.Status == JobStatus.Running)
-            .Join(db.Trees.Where(t => t.UserId == userId), j => j.TreeId, t => t.Id, (j, t) => new { t.Breadth, j.Levels })
+            .Join(db.Trees.Where(t => t.UserId == userId), j => j.TreeId, t => t.Id, (j, t) => new { t.Breadth, j.Levels, j.Count })
             .ToListAsync(ct);
-        return (int)Math.Min(int.MaxValue, Reserved(jobs.Select(j => (j.Breadth, j.Levels))));
+        return (int)Math.Min(int.MaxValue, ReservedByJob(jobs.Select(j => (j.Breadth, j.Levels, j.Count))));
     }
 }
 

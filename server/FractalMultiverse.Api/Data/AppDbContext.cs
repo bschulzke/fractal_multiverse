@@ -61,6 +61,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(x => x.Origin).HasConversion<string>().HasMaxLength(16);
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
             e.Property(x => x.Error).HasMaxLength(300);
+            e.Property(x => x.Stale).HasDefaultValue(false);
+            e.Property(x => x.RegenerationKind).HasConversion<string>().HasMaxLength(16);
+            // Nodes a regeneration has generated but not yet put in place are no part of the tree: every
+            // query leaves them out unless it asks for them (IgnoreQueryFilters).
+            e.HasQueryFilter(x => x.StagedFor == null);
+            e.HasIndex(x => x.StagedFor);
             // Adjacency list: each node points to its parent; deleting a node removes its subtree.
             e.HasOne<Node>().WithMany()
                 .HasForeignKey(x => x.ParentId).OnDelete(DeleteBehavior.Cascade);
@@ -75,6 +81,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             // Rows inserted without it (older rows, test seeds) generate one level.
             e.Property(x => x.Levels).HasDefaultValue(1);
             e.HasIndex(x => new { x.Status, x.CreatedAt });
+            e.HasIndex(x => x.RegenerationId);
             e.HasOne<Tree>().WithMany()
                 .HasForeignKey(x => x.TreeId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne<Node>().WithMany()
@@ -107,5 +114,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         ALTER TABLE generation_jobs ADD COLUMN IF NOT EXISTS "Levels" integer NOT NULL DEFAULT 1;
         ALTER TABLE generation_jobs ADD COLUMN IF NOT EXISTS "LeaseExpiresAt" timestamp with time zone NULL;
         ALTER TABLE generation_jobs ADD COLUMN IF NOT EXISTS "ClaimToken" uuid NULL;
+        ALTER TABLE nodes ADD COLUMN IF NOT EXISTS "Stale" boolean NOT NULL DEFAULT false;
+        ALTER TABLE nodes ADD COLUMN IF NOT EXISTS "RegenerationId" uuid NULL;
+        ALTER TABLE nodes ADD COLUMN IF NOT EXISTS "RegenerationKind" character varying(16) NULL;
+        ALTER TABLE nodes ADD COLUMN IF NOT EXISTS "StagedFor" uuid NULL;
+        CREATE INDEX IF NOT EXISTS "IX_nodes_StagedFor" ON nodes ("StagedFor");
+        ALTER TABLE generation_jobs ADD COLUMN IF NOT EXISTS "RegenerationId" uuid NULL;
+        ALTER TABLE generation_jobs ADD COLUMN IF NOT EXISTS "Count" integer NULL;
+        CREATE INDEX IF NOT EXISTS "IX_generation_jobs_RegenerationId" ON generation_jobs ("RegenerationId");
         """;
 }

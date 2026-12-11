@@ -8,6 +8,9 @@ public enum NodeOrigin { Generated, Edited, Custom }
 public enum NodeStatus { Pending, Generating, Ready, Stale, Error }
 public enum JobStatus { Queued, Running, Done, Failed, Cancelled }
 
+/// <summary>What started a regeneration: an edit marks the kept nodes stale when it takes effect; a reroll doesn't.</summary>
+public enum RegenerationKind { Edit, Reroll }
+
 /// <summary>Size limits from the spec's "Limits and abuse protection" section.</summary>
 public static class Limits
 {
@@ -94,6 +97,20 @@ public class Node
     public DateTimeOffset CreatedAt { get; set; }
     /// <summary>For status Error: a short, generic message for the user. Null otherwise.</summary>
     public string? Error { get; set; }
+    /// <summary>Set on the nodes an edit kept below it once the edit took effect, until Keep or an edit of the node.</summary>
+    public bool Stale { get; set; }
+    /// <summary>
+    /// On the root of a regeneration (the edited or rerolled node): the regeneration's ID while it runs, and after it
+    /// fails, so Retry runs it again. Null otherwise. Its jobs carry the same ID.
+    /// </summary>
+    public Guid? RegenerationId { get; set; }
+    /// <summary>With <see cref="RegenerationId"/>: whether an edit or a reroll started the regeneration.</summary>
+    public RegenerationKind? RegenerationKind { get; set; }
+    /// <summary>
+    /// Set on a node a regeneration generated, until the whole regeneration has succeeded: the ID of that regeneration.
+    /// Such a node isn't part of the tree yet, so no read shows it. Null for every node of the tree.
+    /// </summary>
+    public Guid? StagedFor { get; set; }
 }
 
 public class GenerationJob
@@ -115,6 +132,10 @@ public class GenerationJob
     public DateTimeOffset? LeaseExpiresAt { get; set; }
     /// <summary>While Running: identifies the claim, so only the worker that holds it can save or fail the job.</summary>
     public Guid? ClaimToken { get; set; }
+    /// <summary>For a job of a regeneration: its ID (see <see cref="Node.RegenerationId"/>). Null for other jobs.</summary>
+    public Guid? RegenerationId { get; set; }
+    /// <summary>Children the job's own call asks for; null means the tree's breadth. Its child jobs always ask for the breadth.</summary>
+    public int? Count { get; set; }
 }
 
 /// <summary>A signed-in browser session. Signing out deletes the row, so a copied cookie stops working.</summary>
