@@ -16,13 +16,7 @@ Read `docs/verification.md` first, sections 1 to 9.
 
 Tests are **black-box**: they use HTTP or the browser against the running app, plus database state, and never import application internals. That way they don't depend on code the implementer will write. `tests/acceptance/README.md` is the contract they test against; if a feature needs a new interface, add it there.
 
-Test what the criterion says, not just the happy path. Every criterion is about to be attacked by an adversary session that will try to write a wrong implementation that still passes, so close the easy cheats yourself:
-
-- assert on database state, not only on the response;
-- check that nothing else changed (other rows, other users, other trees);
-- vary inputs, so a hard-coded answer fails;
-- for limits, test limit−1, limit and limit+1;
-- for anything a user must not see or change, try it as a second user.
+Your tests will be attacked by a fresh adversary session that tries to write a wrong implementation that still passes them. The goal is a suite where it can't: each test must hold the app to everything its criterion says, not just the happy path.
 
 ## Proving the tests fail for the right reason
 

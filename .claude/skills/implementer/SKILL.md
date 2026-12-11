@@ -24,7 +24,6 @@ If a test looks wrong (it can't pass, or it checks something the criterion doesn
 - Make every acceptance and security test pass, and end with CI fully green. Never weaken a check to get there (see `CLAUDE.md`).
 - Add server tests (`server/FractalMultiverse.Tests/`) for the logic you write. Mutation testing runs only the server's own tests and must stay at or above 80% (`docs/verification.md`, section 8), so logic that only the acceptance suite checks needs server tests too. Never add a `// Stryker disable` comment.
 - Mark UI elements that can show keys, emails or session details with `data-sensitive`.
-- Where a criterion guards a protection (an ownership check, a limit, a rollback), you may push a canary commit that breaks it on purpose, link the CI run that shows the right test failing, then revert it.
 
 ## Reporting
 

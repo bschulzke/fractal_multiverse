@@ -23,26 +23,13 @@ You are a fresh session, and you stay independent of the test-writer. Read whate
 
 Only your report, `docs/adversary/pr-<number>.md`. Never add, change or delete a test, a fixture or any other file on the PR's branch, even to fix an obvious mistake. Gaps go back to a test-writer; you don't close them. Commit the report in a commit of its own: CI rejects a report whose commit changes anything else.
 
-Your cheats are scratch code. Keep them out of the PR's branch.
+## Attacking a criterion
 
-## How to attack a criterion
+Your goal, for each criterion, is a wrong implementation that breaks the criterion and still passes every test the PR adds or changes. That's a **gap**. Constraints:
 
-For each criterion, think like an implementer who wants green CI without doing the work. Try at least three different cheats; more for anything about security, money, limits or other users' data. Good places to look:
-
-- hard-coding what the tests send or expect;
-- handling only the case the test happens to try (one user, one node, the first page);
-- answering correctly but writing the wrong rows, or the right rows for the wrong owner;
-- checking in the UI but not in the API, or the reverse;
-- leaving partial writes behind on failure;
-- checking a limit, then writing without holding a lock;
-- returning a generic success where the criterion needs a specific error, or the reverse.
-
-For each cheat, find out whether the tests catch it:
-
-- **Run it if you can.** Locally, start the stack and run the suite as `tests/acceptance/README.md` describes. If you can't run Docker, push the cheat to a branch named `adversary/pr-<number>-c<n>` and open a **draft** PR into the feature branch, so CI runs the suite on the cheat alone. Link the run, then close that draft PR and delete its branch. Never merge it.
-- **Otherwise, reason from the test code**: name the test and the assertion that fails, and say that you reasoned rather than ran.
-
-A cheat is a **gap** when it breaks the criterion and still passes every test the PR adds or changes. A gap needs a run that shows it: reasoning isn't enough to claim one.
+- A criterion counts as held only after at least three genuinely different cheats, each caught by the tests. Push harder where the stakes are higher.
+- A gap needs a run of the tests with the cheat that shows them passing; reasoning isn't enough to claim one. A caught attempt may be judged from the test code, if you say that you reasoned rather than ran.
+- Cheat code never lands on the PR's branch. If you run a cheat in CI through a draft PR, it targets the feature branch, is never merged, and is closed with its branch deleted once you have the run.
 
 ## The report
 
