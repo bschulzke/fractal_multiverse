@@ -179,8 +179,19 @@ The acceptance and security suites cover what's in those files: the rate limit, 
 
 The share of planted bugs the tests catch is the mutation score. Below 80% (the `break` threshold in the same file) the job fails. The evidence page links a mutation report with the score per file and every planted bug the tests missed, with the line it changed. That report passes the publishing gate before it's uploaded.
 
+On master, every run is a full run: every planted bug is tested, and the report is kept as the baseline for pull requests. Stryker runs 4 at a time (`concurrency` in the same config file).
+
+On a pull request, the job tests only part of the server when it safely can, because a full run takes most of an hour:
+
+- If the pull request changes nothing on the server except mutated source files and test files named `*Tests.cs`, Stryker runs with `--since` against the pull request's base commit. It tests the planted bugs in changed source files and the ones covered by changed tests.
+- `tools/evidence/mutation-baseline.mjs` fills in every other result from master's full run at that commit, and the 80% threshold applies to the merged whole-server score. A reused result keeps the reason "Reused from the full run on master" in the report, and the evidence page says how many were reused.
+- A result is reused only if the file's source is identical, exactly one bug in master's run matches it, and every test that caught it on master still covers that code. A covered bug that no test covers any more counts as not caught.
+- If the incremental run fails or any result can't be reused, the job falls back to a full run. It also runs in full when there's no baseline for the base commit, or when the pull request changes anything else on the server: project files, settings, test helpers, or the excluded setup files above.
+
 Limits:
 
+- An incremental run assumes a change in one file doesn't change which tests catch the bugs in another. When that assumption is wrong, the score on the pull request is out of date for the other file, and the full run on master after the merge shows the real score. A pull request's score is a fast check, and master's full run is the one that counts.
+- Running 4 at a time puts more load on the runner and on Postgres. A bug that makes a test too slow counts as caught (a timeout), as it did before.
 - Exclusions live only in `stryker-config.json`, a protected path. The job fails if any server file contains a `// Stryker disable` comment, since such a comment would switch mutants off without the guard noticing.
 - Only the server's own tests run against the planted bugs. Rebuilding the whole stack for each one would take hours, so the acceptance and security suites aren't part of the score. Logic that only they test, such as an endpoint's ownership check, has to get server tests as well to count.
 - The client has no risk logic yet, so StrykerJS isn't set up. It's added when the client gets some.

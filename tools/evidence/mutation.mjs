@@ -5,13 +5,16 @@
 //
 //   node tools/evidence/mutation.mjs <mutation-report.json> <out-dir>
 //   Writes <out-dir>/index.html, and prints a Markdown summary for the job summary.
-//   Env (optional): EVIDENCE_SHA, EVIDENCE_RUN_URL, MUTATION_BREAK (the threshold, for the text)
+//   Env (optional): EVIDENCE_SHA, EVIDENCE_RUN_URL, MUTATION_BREAK (the threshold, for the text),
+//   MUTATION_BASELINE_SHA (on an incremental PR run, the master commit whose full run results were reused)
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { esc } from './build.mjs';
 
 const DETECTED = new Set(['Killed', 'Timeout']);
 const UNDETECTED = new Set(['Survived', 'NoCoverage']);
+/** The status reason mutation-baseline.mjs gives a result it copied from the last full run on master. */
+export const REUSED_PREFIX = 'Reused from the full run on master';
 
 /** Detected / (detected + undetected), as Stryker counts it; null when nothing counts. */
 export function score(mutants) {
@@ -51,10 +54,19 @@ export function summarize(report) {
     // Files outside the mutate list have only Ignored mutants: leave them out.
     .filter((f) => f.detected + f.undetected > 0)
     .sort((a, b) => (a.path < b.path ? -1 : 1));
-  return { files, total: score(Object.values(report.files ?? {}).flatMap((f) => f.mutants ?? [])) };
+  const all = Object.values(report.files ?? {}).flatMap((f) => f.mutants ?? []);
+  const reused = all.filter((m) => String(m.statusReason ?? '').startsWith(REUSED_PREFIX)).length;
+  return { files, total: score(all), reused };
 }
 
 const pct = (s) => (s === null ? 'n/a' : `${s.toFixed(1)}%`);
+
+/** On an incremental run, says how many results came from master's last full run instead of this run. */
+export function reuseNote(summary, meta = {}) {
+  if (!summary.reused) return '';
+  const at = meta.baselineSha ? ` at commit ${meta.baselineSha.slice(0, 7)}` : '';
+  return `${summary.reused} of these results were reused from the last full run on master${at}, because neither their code nor the tests that cover it changed. This run tested the rest.`;
+}
 
 export function renderHtml(summary, meta = {}) {
   const rows = summary.files
@@ -78,7 +90,7 @@ ${f.missed.map((m) => `<tr><td>${m.line}</td><td>${m.status === 'NoCoverage' ? '
 <p><a href="../">← Evidence page</a></p>
 <h1>Mutation testing</h1>
 <p><b>Score: ${pct(summary.total.score)}</b> (${summary.total.detected} of ${summary.total.detected + summary.total.undetected} planted bugs caught).${threshold}${meta.sha ? ` Commit <code>${esc(meta.sha.slice(0, 7))}</code>.` : ''}${meta.runUrl ? ` <a href="${esc(meta.runUrl)}">CI run</a>.` : ''}</p>
-<p>Stryker.NET plants one small bug at a time in the risk modules (docs/verification.md, section 8) and runs the server's tests against each. A planted bug the tests catch is <i>killed</i>; one they miss <i>survived</i>, or ran in code no test reaches. The acceptance tests aren't part of this run.</p>
+${reuseNote(summary, meta) ? `<p>${esc(reuseNote(summary, meta))}</p>\n` : ''}<p>Stryker.NET plants one small bug at a time in the risk modules (docs/verification.md, section 8) and runs the server's tests against each. A planted bug the tests catch is <i>killed</i>; one they miss <i>survived</i>, or ran in code no test reaches. The acceptance tests aren't part of this run.</p>
 <h2>By file</h2>
 <table><tr><th>File</th><th>Score</th><th>Caught</th><th>Missed</th></tr>
 ${rows}
@@ -95,6 +107,7 @@ export function renderMarkdown(summary, meta = {}) {
     '',
     `${summary.total.detected} of ${summary.total.detected + summary.total.undetected} planted bugs caught${meta.breakAt ? `; CI fails below ${meta.breakAt}%` : ''}.`,
     '',
+    ...(reuseNote(summary, meta) ? [reuseNote(summary, meta), ''] : []),
     '| File | Score | Missed |',
     '| --- | --- | --- |',
     ...summary.files.map((f) => `| \`${f.path}\` | ${pct(f.score)} | ${f.undetected} |`),
@@ -106,7 +119,12 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const [reportPath, outDir] = process.argv.slice(2);
   if (!reportPath || !outDir) throw new Error('usage: mutation.mjs <mutation-report.json> <out-dir>');
   const summary = summarize(JSON.parse(readFileSync(reportPath, 'utf8')));
-  const meta = { sha: process.env.EVIDENCE_SHA, runUrl: process.env.EVIDENCE_RUN_URL, breakAt: process.env.MUTATION_BREAK };
+  const meta = {
+    sha: process.env.EVIDENCE_SHA,
+    runUrl: process.env.EVIDENCE_RUN_URL,
+    breakAt: process.env.MUTATION_BREAK,
+    baselineSha: process.env.MUTATION_BASELINE_SHA,
+  };
   mkdirSync(outDir, { recursive: true });
   writeFileSync(join(outDir, 'index.html'), renderHtml(summary, meta));
   console.log(renderMarkdown(summary, meta));

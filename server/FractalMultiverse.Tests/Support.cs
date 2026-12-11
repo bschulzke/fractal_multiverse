@@ -17,13 +17,7 @@ public sealed class SchemaDatabase : IAsyncDisposable
         _options = new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(db.ConnectionString).Options;
     }
 
-    public static async Task<SchemaDatabase> CreateAsync()
-    {
-        var db = new SchemaDatabase(await TestDatabase.CreateAsync());
-        await using var ctx = db.NewContext();
-        await ctx.Database.EnsureCreatedAsync();
-        return db;
-    }
+    public static async Task<SchemaDatabase> CreateAsync() => new(await TestDatabase.CreateWithSchemaAsync());
 
     public AppDbContext NewContext() => new(_options);
 

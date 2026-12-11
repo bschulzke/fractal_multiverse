@@ -54,3 +54,17 @@ test('with nothing missed the page says so, and the job summary has a row per fi
   assert.match(renderHtml(s), /Planted bugs the tests missed<\/h2>\n<p>None\.<\/p>/);
   assert.match(renderMarkdown(s, { breakAt: '80' }), /## Mutation testing: 100\.0%[\s\S]*\| `server\/A\.cs` \| 100\.0% \| 0 \|/);
 });
+
+test('an incremental run says how many results it reused from master\'s full run, and a full run says nothing about it', () => {
+  const reused = (status, line) => m(status, line, { statusReason: 'Reused from the full run on master at abcdef1' });
+  const s = summarize({ files: { '/w/server/A.cs': { source: 'x\ny\nz', mutants: [reused('Killed', 1), reused('Survived', 2), m('Killed', 3)] } } });
+  assert.equal(s.reused, 2);
+  const note = /2 of these results were reused from the last full run on master at commit abcdef1/;
+  assert.match(renderHtml(s, { baselineSha: 'abcdef1234567890' }), note);
+  assert.match(renderMarkdown(s, { baselineSha: 'abcdef1234567890' }), note);
+
+  const full = summarize({ files: { '/w/server/A.cs': { source: 'x', mutants: [m('Killed')] } } });
+  assert.equal(full.reused, 0);
+  assert.doesNotMatch(renderHtml(full), /reused/);
+  assert.doesNotMatch(renderMarkdown(full), /reused/);
+});

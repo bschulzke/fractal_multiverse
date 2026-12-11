@@ -72,7 +72,7 @@ jobs:
   mutation:
     name: mutation
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 75 # room for an incremental run that falls back to a full one
     permissions:
       contents: read
     outputs:
@@ -114,22 +114,127 @@ jobs:
             exit 1
           fi
           echo "No Stryker comments in server code."
+      # Pull requests reuse results from the last full run on master where
+      # nothing they depend on changed (docs/verification.md, section 8).
+      # Master always gets a full run, which becomes the next baseline.
+      - name: Restore the last full run on master (pull requests)
+        if: github.event_name == 'pull_request'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/mutation-baseline
+          key: mutation-baseline-${{ github.event.pull_request.base.sha }}
+          restore-keys: mutation-baseline-
+      - name: Choose a full or incremental run
+        id: mode
+        env:
+          EVENT: ${{ github.event_name }}
+          BASELINE_DIR: ${{ runner.temp }}/mutation-baseline
+        run: |
+          full() {
+            echo "Full run: $1"
+            echo "mode=full" >> "$GITHUB_OUTPUT"
+            exit 0
+          }
+          [ "$EVENT" = pull_request ] || full "not a pull request."
+          [ -f "$BASELINE_DIR/stryker-report.json" ] && [ -f "$BASELINE_DIR/commit" ] || full "no full run on master to reuse yet."
+          base="$(cat "$BASELINE_DIR/commit")"
+          [[ "$base" =~ ^[0-9a-f]{40}$ ]] || full "the saved baseline has no valid commit."
+          git fetch --no-tags --depth=1 origin "$base" || full "the baseline commit $base can't be fetched."
+          changed="$(git diff --no-renames --name-only "$base" HEAD -- server/)"
+          # Incremental only when every server change is to a mutated source file
+          # or a test class. Anything else (wiring, schema, test helpers, project
+          # files, packages, tool or Stryker config) can change any result, so it
+          # gets a full run.
+          other="$( {
+            printf '%s\n' "$changed" | grep -vE '^server/FractalMultiverse\.Api/.+\.cs$|^server/FractalMultiverse\.Tests/[^/]+Tests\.cs$' || true
+            printf '%s\n' "$changed" | grep -E '^server/FractalMultiverse\.Api/(Program\.cs|Data/AppDbContext\.cs|Domain/Entities\.cs|Endpoints/TestEndpoints\.cs|Migrations/)' || true
+          } | grep -vE '^$' || true)"
+          if [ -n "$other" ]; then
+            printf 'These changes need a full run:\n%s\n' "$other"
+            full "server files other than mutated source and test classes changed."
+          fi
+          echo "Incremental run against the full run at $base. Changed server files:"
+          printf '%s\n' "${changed:-(none)}"
+          {
+            echo "mode=incremental"
+            echo "base=$base"
+          } >> "$GITHUB_OUTPUT"
       - name: Mutation testing (risk modules)
         id: stryker
+        # A crash in an incremental run falls back to a full run below instead
+        # of failing the job. A full run's failure always fails the job.
+        continue-on-error: ${{ steps.mode.outputs.mode == 'incremental' }}
         working-directory: server/FractalMultiverse.Tests
         env:
           FM_TEST_POSTGRES: Host=localhost;Port=5432;Username=postgres;Database=postgres
-        run: dotnet stryker --output "$RUNNER_TEMP/stryker"
+          MODE: ${{ steps.mode.outputs.mode }}
+          BASE: ${{ steps.mode.outputs.base }}
+        run: |
+          if [ "$MODE" = incremental ]; then
+            # Stryker's own threshold would count only the mutants it tested here.
+            # The merge step applies the threshold to the whole server instead.
+            dotnet stryker --output "$RUNNER_TEMP/stryker" --since:"$BASE" --break-at 0
+          else
+            dotnet stryker --output "$RUNNER_TEMP/stryker"
+          fi
+      - name: Merge with the last full run and apply the threshold (incremental runs)
+        id: merge
+        if: ${{ !cancelled() && steps.stryker.outcome == 'success' && steps.mode.outputs.mode == 'incremental' }}
+        env:
+          MUTATION_BASELINE_SHA: ${{ steps.mode.outputs.base }}
+        run: |
+          status=0
+          MUTATION_BREAK="$(jq -r '."stryker-config".thresholds.break' server/FractalMultiverse.Tests/stryker-config.json)" \
+            node tools/evidence/mutation-baseline.mjs \
+              "$RUNNER_TEMP/stryker/reports/mutation-report.json" \
+              "$RUNNER_TEMP/mutation-baseline/stryker-report.json" \
+              "$RUNNER_TEMP/stryker/reports/mutation-report.merged.json" || status=$?
+          # 3: some result couldn't safely be reused, so test everything instead.
+          if [ "$status" -eq 3 ]; then
+            echo "fallback=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          exit "$status"
+      - name: Mutation testing, full run (when the incremental run couldn't be used)
+        id: fallback
+        if: ${{ !cancelled() && steps.mode.outputs.mode == 'incremental' && (steps.merge.outputs.fallback == 'true' || steps.stryker.outcome == 'failure') }}
+        working-directory: server/FractalMultiverse.Tests
+        env:
+          FM_TEST_POSTGRES: Host=localhost;Port=5432;Username=postgres;Database=postgres
+        run: dotnet stryker --output "$RUNNER_TEMP/stryker-full"
       - name: Mutation report (job summary and evidence page)
         id: report
         if: ${{ !cancelled() && steps.stryker.outcome != 'skipped' }}
         env:
           EVIDENCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           EVIDENCE_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          MODE: ${{ steps.mode.outputs.mode }}
+          FALLBACK: ${{ steps.fallback.outcome }}
+          MUTATION_BASELINE_SHA: ${{ steps.mode.outputs.base }}
         run: |
+          # An incremental run's own report covers only what it tested, so only
+          # the merged report (or the full run that replaced it) is shown or published.
           report="$RUNNER_TEMP/stryker/reports/mutation-report.json"
+          if [ "$FALLBACK" = success ] || [ "$FALLBACK" = failure ]; then
+            report="$RUNNER_TEMP/stryker-full/reports/mutation-report.json"
+          elif [ "$MODE" = incremental ]; then
+            report="$RUNNER_TEMP/stryker/reports/mutation-report.merged.json"
+          fi
           MUTATION_BREAK="$(jq -r '."stryker-config".thresholds.break' server/FractalMultiverse.Tests/stryker-config.json)" \
             node tools/evidence/mutation.mjs "$report" mutation-site >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep this full run as the baseline for pull requests (master)
+        id: keep
+        if: github.event_name == 'push' && steps.mode.outputs.mode == 'full' && steps.stryker.outcome == 'success'
+        run: |
+          mkdir -p "$RUNNER_TEMP/mutation-baseline"
+          cp "$RUNNER_TEMP/stryker/reports/mutation-report.json" "$RUNNER_TEMP/mutation-baseline/stryker-report.json"
+          printf '%s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/mutation-baseline/commit"
+      - name: Save the baseline
+        if: steps.keep.outcome == 'success'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/mutation-baseline
+          key: mutation-baseline-${{ github.sha }}
       - name: Publishing gate (text only)
         id: gate
         if: ${{ !cancelled() && steps.report.outcome == 'success' }}
