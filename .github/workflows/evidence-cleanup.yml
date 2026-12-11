@@ -15,6 +15,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: write # push gh-pages
+      pull-requests: read # which PRs are still open (publish.sh removes every closed PR's page)
     concurrency:
       group: evidence-pages
       cancel-in-progress: false
