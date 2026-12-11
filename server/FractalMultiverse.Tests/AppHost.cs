@@ -42,7 +42,9 @@ public sealed class AppHost : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        Db = await TestDatabase.CreateAsync();
+        // The app's own startup runs EnsureCreated too; on this database it finds the schema in place.
+        // HealthEndpointTests covers building the schema on an empty database.
+        Db = await TestDatabase.CreateWithSchemaAsync();
         _keyDir = Directory.CreateTempSubdirectory("fm-test-keys-");
         Factory = Create(new Dictionary<string, string?>());
         _ = Factory.Server; // start now, so the schema exists before any test reads it
