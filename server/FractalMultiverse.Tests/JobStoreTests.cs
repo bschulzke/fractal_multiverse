@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace FractalMultiverse.Tests;
 
 /// <summary>The generation_jobs queue against real Postgres (tests/acceptance/README.md, "Jobs", "Restarts").</summary>
-public class JobStoreTests
+public class JobStoreTests(GenerationDatabase database) : IClassFixture<GenerationDatabase>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -30,14 +30,14 @@ public class JobStoreTests
     [Fact]
     public async Task AnEmptyQueueHasNothingToClaim()
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         Assert.Null(await w.Store.ClaimAsync(Ct));
     }
 
     [Fact]
     public async Task TheOldestQueuedJobIsClaimedWithALeaseAndItsParentShowsGenerating()
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var user = await w.UserAsync();
         var (tree, seed) = await w.TreeAsync(user, breadth: 3, depth: 3);
         var child = await w.NodeAsync(tree, seed);
@@ -61,7 +61,7 @@ public class JobStoreTests
     [Fact]
     public async Task AParentThatIsNotPendingKeepsItsStatusWhenClaimed()
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var user = await w.UserAsync();
         var (tree, seed) = await w.TreeAsync(user);
         await w.JobAsync(tree, seed);
@@ -76,7 +76,7 @@ public class JobStoreTests
     [Fact]
     public async Task AUserWithFourRunningJobsWaitsWhileOtherUsersJobsAreClaimed()
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var busy = await w.UserAsync();
         var other = await w.UserAsync(key: "sk-ant-FIXTURE-other-0004");
         var (tree, seed) = await w.TreeAsync(busy, breadth: 5);
@@ -108,7 +108,7 @@ public class JobStoreTests
     [Fact]
     public async Task EachCallIsCountedBeforeItIsMadeAndAJobGetsTwo()
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var user = await w.UserAsync();
         var (tree, seed) = await w.TreeAsync(user);
         await w.JobAsync(tree, seed);
@@ -126,7 +126,7 @@ public class JobStoreTests
     [Fact]
     public async Task OnlyTheWorkerHoldingTheJobCanCallRenewSaveOrFail()
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var user = await w.UserAsync();
         var (tree, seed) = await w.TreeAsync(user);
         await w.JobAsync(tree, seed);
@@ -148,7 +148,7 @@ public class JobStoreTests
     [Fact]
     public async Task ACancelledJobCanNoLongerBeCalledRenewedSavedOrFailed()
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var user = await w.UserAsync();
         var (tree, seed) = await w.TreeAsync(user);
         await w.JobAsync(tree, seed);
@@ -172,7 +172,7 @@ public class JobStoreTests
     [Fact]
     public async Task AJobsInputIsItsBranchItsParentsChildrenTheFamilyAndTheEncryptedKey()
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var user = await w.UserAsync();
         var (tree, seed) = await w.TreeAsync(user, breadth: 3, depth: 4, model: ModelFamily.Opus);
         var a = await w.NodeAsync(tree, seed, title: "A");
@@ -199,7 +199,7 @@ public class JobStoreTests
     [Fact]
     public async Task AJobWhoseKeyOrTreeIsGoneHasNoInput()
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var user = await w.UserAsync();
         var (tree, seed) = await w.TreeAsync(user);
         await w.JobAsync(tree, seed);
@@ -251,7 +251,7 @@ public class JobStoreTests
     [Fact]
     public async Task ALastLevelJobSavesReadyChildrenAfterExistingOnesAndEnds()
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var user = await w.UserAsync();
         var (tree, seed) = await w.TreeAsync(user, breadth: 2, depth: 1);
         await w.NodeAsync(tree, seed, origin: NodeOrigin.Custom, title: "Custom", sortOrder: 4);
@@ -286,7 +286,7 @@ public class JobStoreTests
     [Fact]
     public async Task AJobWithLevelsBelowSavesPendingChildrenWithAJobEachForTheRest()
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var user = await w.UserAsync();
         var (tree, seed) = await w.TreeAsync(user, breadth: 3, depth: 3);
         await w.JobAsync(tree, seed, levels: 3);
@@ -308,7 +308,7 @@ public class JobStoreTests
     [Fact]
     public async Task AResultForAParentEditedSinceIsDiscardedAndTheJobFails()
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var user = await w.UserAsync();
         var (tree, seed) = await w.TreeAsync(user);
         await w.JobAsync(tree, seed, levels: 2);
@@ -332,7 +332,7 @@ public class JobStoreTests
     [Fact]
     public async Task AResultThatWouldGoOverTheCapIsDiscarded()
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var user = await w.UserAsync();
         var (tree, seed) = await w.TreeAsync(user);
         await w.JobAsync(tree, seed);
@@ -352,7 +352,7 @@ public class JobStoreTests
     [Fact]
     public async Task SavingAndFailingNeedAJob()
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         await Assert.ThrowsAsync<ArgumentNullException>(() => w.Store.SaveAsync(null!, [], Ct));
         await Assert.ThrowsAsync<ArgumentNullException>(() => w.Store.SaveAsync(new ClaimedJob(Guid.Empty, Guid.Empty, Guid.Empty, 1, 0, 1, Guid.Empty, Guid.Empty), null!, Ct));
         await Assert.ThrowsAsync<ArgumentNullException>(() => w.Store.FailAsync(null!, "r", "m", Ct));
@@ -370,7 +370,7 @@ public class JobStoreTests
     [InlineData(NodeStatus.Ready, NodeStatus.Ready)]
     public async Task AFailedJobShowsItsMessageOnAParentThatWasWaitingForIt(NodeStatus parentBefore, NodeStatus parentAfter)
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var user = await w.UserAsync();
         var (tree, seed) = await w.TreeAsync(user);
         await w.JobAsync(tree, seed);
@@ -394,7 +394,7 @@ public class JobStoreTests
     [Fact]
     public async Task AnAbandonedJobWithACallLeftIsQueuedAgainAndOneWithoutFails()
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var user = await w.UserAsync();
         var (tree, seed) = await w.TreeAsync(user, breadth: 2);
         var a = await w.NodeAsync(tree, seed);
@@ -429,7 +429,7 @@ public class JobStoreTests
     [Fact]
     public async Task ARequeuedJobKeepsAnErrorItAlreadyHad()
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var user = await w.UserAsync();
         var (tree, seed) = await w.TreeAsync(user);
         await w.JobAsync(tree, seed);
@@ -448,7 +448,7 @@ public class JobStoreTests
     [Fact]
     public async Task DeletingAKeyCancelsEveryQueuedAndRunningJobOfThatUserOnly()
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var user = await w.UserAsync();
         var other = await w.UserAsync(key: "sk-ant-FIXTURE-other-0005");
         var (tree, seed) = await w.TreeAsync(user, breadth: 3);

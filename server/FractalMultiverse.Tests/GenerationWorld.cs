@@ -10,6 +10,40 @@ using Microsoft.Extensions.DependencyInjection;
 namespace FractalMultiverse.Tests;
 
 /// <summary>
+/// One database per test class (xUnit runs a class's tests one at a time). Each test's
+/// <see cref="GenerationWorld"/> empties it first, so tests start from nothing without paying
+/// for a new database each.
+/// </summary>
+public sealed class GenerationDatabase : IAsyncLifetime
+{
+    private SchemaDatabase? _db;
+
+    public SchemaDatabase Db => _db ?? throw new InvalidOperationException("Not initialized.");
+
+    public async ValueTask InitializeAsync() => _db = await SchemaDatabase.CreateAsync();
+
+    public async Task EmptyAsync()
+    {
+        await using var ctx = Db.NewContext();
+        // Table names come from the database's own catalog, not from input.
+        await ctx.Database.ExecuteSqlRawAsync("""
+            DO $$ BEGIN
+              EXECUTE (SELECT 'TRUNCATE TABLE ' || string_agg(format('%I', tablename), ', ') || ' CASCADE'
+                       FROM pg_tables WHERE schemaname = 'public');
+            END $$;
+            """, TestContext.Current.CancellationToken);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_db is not null)
+        {
+            await _db.DisposeAsync();
+        }
+    }
+}
+
+/// <summary>
 /// A database with the app's schema, and the pieces generation runs on: a JobStore, a key ring, and
 /// helpers that write users, trees, nodes and jobs directly (keeping NodeCount equal to the rows).
 /// </summary>
@@ -18,9 +52,11 @@ public sealed class GenerationWorld : IAsyncDisposable
     public const string Key = "sk-ant-FIXTURE-generation-world-0000";
 
     private readonly ServiceProvider _services;
+    private readonly bool _ownsDb;
 
-    private GenerationWorld(SchemaDatabase db)
+    private GenerationWorld(SchemaDatabase db, bool ownsDb)
     {
+        _ownsDb = ownsDb;
         Db = db;
         _services = new ServiceCollection()
             .AddDbContext<AppDbContext>(o => o.UseNpgsql(db.ConnectionString))
@@ -35,7 +71,16 @@ public sealed class GenerationWorld : IAsyncDisposable
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    public static async Task<GenerationWorld> CreateAsync() => new(await SchemaDatabase.CreateAsync());
+    /// <summary>A world in a database of its own, for a test that changes the schema.</summary>
+    public static async Task<GenerationWorld> CreateAsync() => new(await SchemaDatabase.CreateAsync(), ownsDb: true);
+
+    /// <summary>A world in the test class's database, emptied first.</summary>
+    public static async Task<GenerationWorld> CreateAsync(GenerationDatabase shared)
+    {
+        ArgumentNullException.ThrowIfNull(shared);
+        await shared.EmptyAsync();
+        return new(shared.Db, ownsDb: false);
+    }
 
     public AppDbContext NewContext() => Db.NewContext();
 
@@ -120,13 +165,15 @@ public sealed class GenerationWorld : IAsyncDisposable
         var (tree, seed) = await TreeAsync(user, breadth: 1, depth: 1);
         await using var ctx = NewContext();
         var current = await ctx.Users.Where(u => u.Id == user).Select(u => u.NodeCount).SingleAsync(Ct);
-        ctx.Nodes.AddRange(Enumerable.Range(0, total - current).Select(i => new Node
-        {
-            Id = Guid.NewGuid(), TreeId = tree.Id, ParentId = seed.Id, Title = $"Filler {i}",
-            Origin = NodeOrigin.Custom, Status = NodeStatus.Ready, SortOrder = i,
-        }));
-        await ctx.SaveChangesAsync(Ct);
-        await AddCountAsync(ctx, user, total - current);
+        var n = total - current;
+        // One statement: thousands of rows through EF would take seconds.
+        await ctx.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO nodes ("Id", "TreeId", "ParentId", "Title", "Summary", "TimeLabel", "TimeOffset", "Divergence",
+                               "Origin", "Status", "Pinned", "Version", "SortOrder", "CreatedAt")
+            SELECT gen_random_uuid(), {tree.Id}, {seed.Id}, 'Filler ' || i, '', '', 0, '', 'Custom', 'Ready', false, 1, i, now()
+            FROM generate_series(1, {n}) AS i
+            """, Ct);
+        await AddCountAsync(ctx, user, n);
     }
 
     public async Task<int> NodeCountAsync(Guid user)
@@ -190,6 +237,9 @@ public sealed class GenerationWorld : IAsyncDisposable
     {
         await _services.DisposeAsync();
         Signal.Dispose();
-        await Db.DisposeAsync();
+        if (_ownsDb)
+        {
+            await Db.DisposeAsync();
+        }
     }
 }

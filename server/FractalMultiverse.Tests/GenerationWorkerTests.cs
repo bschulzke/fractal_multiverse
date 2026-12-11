@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace FractalMultiverse.Tests;
 
 /// <summary>Running jobs: calls, retries and their waits, and how each job ends (tests/acceptance/README.md, "Retries").</summary>
-public class GenerationWorkerTests
+public class GenerationWorkerTests(GenerationDatabase database) : IClassFixture<GenerationDatabase>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -61,11 +61,14 @@ public class GenerationWorkerTests
 
     private sealed record Run(GenerationWorker Worker, ScriptedClaude Claude, FixedModels Models, RecordedDelay Delay);
 
-    private static Run Worker(GenerationWorld w, ScriptedClaude claude, string? model = "claude-sonnet-5-5")
+    /// <summary>Short intervals, so tests of renewals and the dispatcher don't wait seconds.</summary>
+    private static readonly WorkerTimings Fast = new(TimeSpan.FromMilliseconds(100), TimeSpan.FromMilliseconds(300), TimeSpan.FromMilliseconds(200));
+
+    private static Run Worker(GenerationWorld w, ScriptedClaude claude, string? model = "claude-sonnet-5-5", WorkerTimings? timings = null)
     {
         var models = new FixedModels(model);
         var delay = new RecordedDelay();
-        var worker = new GenerationWorker(w.Store, w.Signal, claude, models, w.Protection, delay, NullLogger<GenerationWorker>.Instance);
+        var worker = new GenerationWorker(w.Store, w.Signal, claude, models, w.Protection, delay, NullLogger<GenerationWorker>.Instance, timings);
         return new Run(worker, claude, models, delay);
     }
 
@@ -88,7 +91,7 @@ public class GenerationWorkerTests
     [Fact]
     public async Task AJobWhoseFirstCallSucceedsSavesItsChildrenWithTheNewestModelAndTheOwnersKey()
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var (user, tree, seed, job) = await ClaimedAsync(w);
         var run = Worker(w, new ScriptedClaude(Children(2)));
 
@@ -110,7 +113,7 @@ public class GenerationWorkerTests
     [Fact]
     public async Task ARejectedKeyIsNeverRetriedAndTheParentSaysTheKeyWasRejected()
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var (_, _, seed, job) = await ClaimedAsync(w);
         var run = Worker(w, new ScriptedClaude(Gives(new CallResult(CallOutcome.KeyRejected, "HTTP 401")), Children(2)));
 
@@ -126,7 +129,7 @@ public class GenerationWorkerTests
     [Fact]
     public async Task APermanentRefusalIsNotRetried()
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var (_, _, seed, job) = await ClaimedAsync(w);
         var run = Worker(w, new ScriptedClaude(Gives(new CallResult(CallOutcome.Failed, "HTTP 400")), Children(2)));
         await RunAsync(run, job);
@@ -138,7 +141,7 @@ public class GenerationWorkerTests
     [Fact]
     public async Task MalformedOutputIsRetriedOnceAfterABriefWait()
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var (_, _, seed, job) = await ClaimedAsync(w);
         var run = Worker(w, new ScriptedClaude(Malformed, Children(2)));
         await RunAsync(run, job);
@@ -152,7 +155,7 @@ public class GenerationWorkerTests
     [Fact]
     public async Task ARetryAfterA429WaitsAtLeastItsRetryAfter()
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var (_, _, _, job) = await ClaimedAsync(w);
         var run = Worker(w, new ScriptedClaude(RateLimited(7), Children(2)));
         await RunAsync(run, job);
@@ -164,7 +167,7 @@ public class GenerationWorkerTests
     [Fact]
     public async Task TwoFailuresEndTheJobWithTheLastReasonAndNoWaitAfterTheSecond()
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var (user, _, seed, job) = await ClaimedAsync(w);
         var run = Worker(w, new ScriptedClaude(Malformed, Overloaded, Children(2)));
         await RunAsync(run, job);
@@ -180,7 +183,7 @@ public class GenerationWorkerTests
     [Fact]
     public async Task ARetryAfterTooLongToWaitForFailsTheJobAtOnce()
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var (_, _, _, job) = await ClaimedAsync(w);
         var run = Worker(w, new ScriptedClaude(RateLimited(61), Children(2)));
         await RunAsync(run, job);
@@ -192,7 +195,7 @@ public class GenerationWorkerTests
     [Fact]
     public async Task AJobResumedAfterARestartGetsOnlyTheCallItHasLeft()
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var user = await w.UserAsync();
         var (tree, seed) = await w.TreeAsync(user);
         await w.JobAsync(tree, seed, attempts: 1);
@@ -206,7 +209,7 @@ public class GenerationWorkerTests
     [Fact]
     public async Task WithoutAModelTheJobFailsBeforeAnyCall()
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var (_, _, seed, job) = await ClaimedAsync(w);
         var run = Worker(w, new ScriptedClaude(Children(2)), model: null);
         var sent = await RunAsync(run, job);
@@ -220,7 +223,7 @@ public class GenerationWorkerTests
     [Fact]
     public async Task WithoutItsInputTheJobFailsBeforeAnyCall()
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var (user, _, _, job) = await ClaimedAsync(w);
         await using (var ctx = w.NewContext())
         {
@@ -235,7 +238,7 @@ public class GenerationWorkerTests
     [Fact]
     public async Task AnUnexpectedErrorFailsTheJobWithoutDetails()
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var (_, _, seed, job) = await ClaimedAsync(w);
         var run = Worker(w, new ScriptedClaude(_ => throw new InvalidOperationException("sk-ant-FIXTURE-secret in a message")));
         await RunAsync(run, job);
@@ -247,7 +250,7 @@ public class GenerationWorkerTests
     [Fact]
     public async Task AResultForAJobCancelledDuringItsCallIsDiscarded()
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var (user, _, seed, job) = await ClaimedAsync(w);
         var run = Worker(w, new ScriptedClaude(async _ =>
         {
@@ -264,7 +267,7 @@ public class GenerationWorkerTests
     [Fact]
     public async Task NoRetryStartsAfterTheJobIsCancelled()
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var (user, _, _, job) = await ClaimedAsync(w);
         var run = Worker(w, new ScriptedClaude(async _ =>
         {
@@ -280,7 +283,7 @@ public class GenerationWorkerTests
     [Fact]
     public async Task ShuttingDownStopsTheCallAndLeavesTheJobForTheSweep()
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var (_, _, _, job) = await ClaimedAsync(w);
         using var stopping = new CancellationTokenSource();
         var run = Worker(w, new ScriptedClaude(async ct =>
@@ -296,7 +299,7 @@ public class GenerationWorkerTests
     [Fact]
     public async Task AJobTakenAwayDuringItsCallStopsTheCallAtTheNextRenewal()
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var (_, _, seed, job) = await ClaimedAsync(w);
         var stopped = false;
         var run = Worker(w, new ScriptedClaude(async ct =>
@@ -315,18 +318,18 @@ public class GenerationWorkerTests
                 throw;
             }
             return new CallResult(CallOutcome.Ok, "ok");
-        }));
+        }), timings: Fast);
         var started = DateTimeOffset.UtcNow;
         await RunAsync(run, job);
         Assert.True(stopped, "the call was cancelled");
-        Assert.True(DateTimeOffset.UtcNow - started < TimeSpan.FromSeconds(15));
+        Assert.True(DateTimeOffset.UtcNow - started < TimeSpan.FromSeconds(10));
         Assert.Empty(await w.ChildrenAsync(seed.Id));
     }
 
     [Fact]
     public async Task ALongCallKeepsItsLeaseRenewed()
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var (_, _, _, job) = await ClaimedAsync(w);
         DateTimeOffset? leaseDuringCall = null;
         var run = Worker(w, new ScriptedClaude(async _ =>
@@ -335,10 +338,10 @@ public class GenerationWorkerTests
             {
                 await ctx.GenerationJobs.Where(j => j.Id == job.Id).ExecuteUpdateAsync(s => s.SetProperty(j => j.LeaseExpiresAt, DateTimeOffset.UtcNow.AddSeconds(2)), Ct);
             }
-            await Task.Delay(GenerationWorker.RenewInterval + TimeSpan.FromSeconds(1), Ct);
+            await Task.Delay(Fast.Renew * 4, Ct);
             leaseDuringCall = (await w.JobOfAsync(job.Id)).LeaseExpiresAt;
             return new CallResult(CallOutcome.Ok, "ok", [new("A", "S", "L", 1, "D"), new("B", "S", "L", 1, "D")]);
-        }));
+        }), timings: Fast);
         await RunAsync(run, job);
         Assert.True(leaseDuringCall > DateTimeOffset.UtcNow.AddSeconds(5), $"lease {leaseDuringCall}");
         Assert.Equal(JobStatus.Done, (await w.JobOfAsync(job.Id)).Status);
@@ -347,7 +350,7 @@ public class GenerationWorkerTests
     [Fact]
     public async Task RunningNeedsAJobAndACallback()
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var run = Worker(w, new ScriptedClaude(Children(1)));
         await Assert.ThrowsAsync<ArgumentNullException>(() => run.Worker.RunAsync(null!, () => { }, Ct));
         await Assert.ThrowsAsync<ArgumentNullException>(() => run.Worker.RunAsync(new ClaimedJob(Guid.Empty, Guid.Empty, Guid.Empty, 1, 0, 1, Guid.Empty, Guid.Empty), null!, Ct));
@@ -369,7 +372,7 @@ public class GenerationWorkerTests
     [Fact]
     public async Task TheRunningWorkerTakesBackAbandonedJobsAndWorksThroughTheQueueLevelByLevel()
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var user = await w.UserAsync();
         var (tree, seed) = await w.TreeAsync(user, breadth: 2, depth: 2);
         await w.JobAsync(tree, seed, levels: 2);
@@ -379,7 +382,7 @@ public class GenerationWorkerTests
         {
             await ctx.GenerationJobs.Where(j => j.Id == abandoned.Id).ExecuteUpdateAsync(s => s.SetProperty(j => j.LeaseExpiresAt, DateTimeOffset.UtcNow.AddMinutes(-1)), Ct);
         }
-        var run = Worker(w, new ScriptedClaude(Children(2)));
+        var run = Worker(w, new ScriptedClaude(Children(2)), timings: Fast);
 
         await run.Worker.StartAsync(Ct);
         try
@@ -403,10 +406,12 @@ public class GenerationWorkerTests
     [Fact]
     public async Task AWokenWorkerStartsANewJobWithoutWaitingForItsNextLook()
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var user = await w.UserAsync();
         var (tree, seed) = await w.TreeAsync(user, breadth: 1, depth: 1);
-        var run = Worker(w, new ScriptedClaude(Children(1)));
+        // It would look again only after 30 s: only the wake-up can start the job in time.
+        var slow = new WorkerTimings(TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(5));
+        var run = Worker(w, new ScriptedClaude(Children(1)), timings: slow);
         await run.Worker.StartAsync(Ct);
         try
         {
@@ -425,6 +430,10 @@ public class GenerationWorkerTests
             await run.Worker.StopAsync(Ct);
         }
     }
+
+    [Fact]
+    public void TheWorkerLooksTwiceASecondAndSweepsAndRenewsEveryFiveSeconds() =>
+        Assert.Equal(new WorkerTimings(TimeSpan.FromMilliseconds(500), TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(5)), WorkerTimings.Default);
 
     [Fact]
     public async Task AWakeUpIsKeptUntilTheWorkerWaitsAndWakingTwiceIsOneWakeUp()

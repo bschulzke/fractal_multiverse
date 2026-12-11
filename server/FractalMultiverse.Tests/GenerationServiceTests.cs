@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace FractalMultiverse.Tests;
 
 /// <summary>Starting, expanding and retrying generation against real Postgres (tests/acceptance/README.md, "Generation").</summary>
-public class GenerationServiceTests
+public class GenerationServiceTests(GenerationDatabase database) : IClassFixture<GenerationDatabase>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -32,7 +32,7 @@ public class GenerationServiceTests
     [Fact]
     public async Task StartingAFullTreeQueuesOneJobForTheWholeTreeAndMarksTheSeedPending()
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var user = await w.UserAsync();
         var (tree, seed) = await w.TreeAsync(user, breadth: 3, depth: 2);
         await using (var ctx = w.NewContext())
@@ -63,7 +63,7 @@ public class GenerationServiceTests
     [InlineData(5, 2, 6, 3)]
     public async Task StartingALazyTreeQueuesItsFirstTwoLevelsOrOne(int depth, int levels, int nodes, int calls)
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var user = await w.UserAsync();
         var (tree, _) = await w.TreeAsync(user, breadth: 2, depth: depth, mode: GenerationMode.Lazy);
         var result = await StartAsync(w, user, tree.Id);
@@ -74,7 +74,7 @@ public class GenerationServiceTests
     [Fact]
     public async Task RepeatingAStartWithItsKeyAnswersTheSameAndCreatesNothing()
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var user = await w.UserAsync();
         var (tree, _) = await w.TreeAsync(user, breadth: 2, depth: 2);
         var first = await StartAsync(w, user, tree.Id, "same");
@@ -98,7 +98,7 @@ public class GenerationServiceTests
     [InlineData(null)]
     public async Task AnyOtherStartOfATreeThatIsGeneratingIsRefused(string? key)
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var user = await w.UserAsync();
         var (tree, _) = await w.TreeAsync(user);
         await StartAsync(w, user, tree.Id, key is null ? null : "first");
@@ -112,7 +112,7 @@ public class GenerationServiceTests
     [InlineData(JobStatus.Running)]
     public async Task ATreeWithAnActiveJobAnywhereIsGenerating(JobStatus status)
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var user = await w.UserAsync();
         var (tree, seed) = await w.TreeAsync(user, mode: GenerationMode.Lazy);
         await w.JobAsync(tree, seed, status: status);
@@ -122,7 +122,7 @@ public class GenerationServiceTests
     [Fact]
     public async Task ATreeWithGeneratedNodesCantBeStartedAgain()
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var user = await w.UserAsync();
         var (tree, seed) = await w.TreeAsync(user);
         await w.JobAsync(tree, seed, status: JobStatus.Done);
@@ -133,7 +133,7 @@ public class GenerationServiceTests
     [Fact]
     public async Task ATreeWithOnlyCustomNodesOrAFailedStartCanBeStarted()
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var user = await w.UserAsync();
         var (tree, seed) = await w.TreeAsync(user);
         await w.NodeAsync(tree, seed, origin: NodeOrigin.Custom);
@@ -144,7 +144,7 @@ public class GenerationServiceTests
     [Fact]
     public async Task StartingWithoutAKeyIsRefusedAndWritesNothing()
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var user = await w.UserAsync(withKey: false);
         var (tree, _) = await w.TreeAsync(user);
         var snapshot = await w.SnapshotAsync(user);
@@ -155,7 +155,7 @@ public class GenerationServiceTests
     [Fact]
     public async Task AnotherUsersTreeAMissingTreeAndAMissingUserAreNotFound()
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(); // drops a constraint, so not the shared database
         var owner = await w.UserAsync();
         var other = await w.UserAsync(key: "sk-ant-FIXTURE-other-0001");
         var (tree, _) = await w.TreeAsync(owner);
@@ -177,7 +177,7 @@ public class GenerationServiceTests
     [Fact]
     public async Task AStartOverTheRemainingQuotaIsRefusedWithBothNumbersCountingOtherGenerationUnderWay()
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var user = await w.UserAsync();
         var (busy, busySeed) = await w.TreeAsync(user, breadth: 2, depth: 2);
         await w.JobAsync(busy, busySeed, levels: 2); // reserves 6
@@ -192,7 +192,7 @@ public class GenerationServiceTests
     [Fact]
     public async Task AStartThatExactlyFillsTheQuotaIsAccepted()
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var user = await w.UserAsync();
         var (tree, _) = await w.TreeAsync(user, breadth: 3, depth: 2);
         await w.FillToAsync(user, Limits.NodesPerUser - 12);
@@ -205,7 +205,7 @@ public class GenerationServiceTests
     [Fact]
     public async Task SimultaneousStartsAtTheBoundaryLetExactlyOneThrough()
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var user = await w.UserAsync();
         var trees = new List<Guid>();
         for (var i = 0; i < 6; i++)
@@ -228,7 +228,7 @@ public class GenerationServiceTests
     [Fact]
     public async Task ExpandingAReadyNodeOfALazyTreeQueuesOneCallForItsChildren()
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var user = await w.UserAsync();
         var (tree, seed) = await w.TreeAsync(user, breadth: 3, depth: 3, mode: GenerationMode.Lazy);
         var node = await w.NodeAsync(tree, seed);
@@ -245,7 +245,7 @@ public class GenerationServiceTests
     [Fact]
     public async Task TheSeedOfALazyTreeCanBeExpanded()
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var user = await w.UserAsync();
         var (tree, seed) = await w.TreeAsync(user, breadth: 2, depth: 2, mode: GenerationMode.Lazy);
         Assert.Equal(new Projection(2, 1), (await ExpandAsync(w, user, tree.Id, seed.Id)).Projection);
@@ -254,7 +254,7 @@ public class GenerationServiceTests
     [Fact]
     public async Task ExpandingIsRefusedInAFullTreeEvenAtItsDepth()
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var user = await w.UserAsync();
         var (tree, seed) = await w.TreeAsync(user, depth: 1);
         var leaf = await w.NodeAsync(tree, seed);
@@ -266,7 +266,7 @@ public class GenerationServiceTests
     [Fact]
     public async Task ExpandingANodeAtTheTreesDepthIsTooDeepEvenWithChildren()
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var user = await w.UserAsync();
         var (tree, seed) = await w.TreeAsync(user, depth: 1, mode: GenerationMode.Lazy);
         var leaf = await w.NodeAsync(tree, seed, status: NodeStatus.Error);
@@ -276,7 +276,7 @@ public class GenerationServiceTests
     [Fact]
     public async Task ANodeWithGeneratedChildrenCantBeExpandedWhateverItsStatus()
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var user = await w.UserAsync();
         var (tree, seed) = await w.TreeAsync(user, depth: 3, mode: GenerationMode.Lazy);
         var node = await w.NodeAsync(tree, seed, status: NodeStatus.Pending);
@@ -291,7 +291,7 @@ public class GenerationServiceTests
     [InlineData(NodeStatus.Error, GenerationService.NotFailedToExpand)]
     public async Task ANodeThatIsntReadyCantBeExpanded(NodeStatus status, string message)
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var user = await w.UserAsync();
         var (tree, seed) = await w.TreeAsync(user, depth: 3, mode: GenerationMode.Lazy);
         var node = await w.NodeAsync(tree, seed, status: status);
@@ -303,7 +303,7 @@ public class GenerationServiceTests
     [Fact]
     public async Task AnExpandOverTheQuotaIsRefusedWithBothNumbers()
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var user = await w.UserAsync();
         var (tree, seed) = await w.TreeAsync(user, breadth: 3, depth: 3, mode: GenerationMode.Lazy);
         var node = await w.NodeAsync(tree, seed);
@@ -316,7 +316,7 @@ public class GenerationServiceTests
     [Fact]
     public async Task ExpandingNeedsAKeyAndTheUsersOwnNodeInThatTree()
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var owner = await w.UserAsync();
         var keyless = await w.UserAsync(withKey: false);
         var other = await w.UserAsync(key: "sk-ant-FIXTURE-other-0002");
@@ -340,7 +340,7 @@ public class GenerationServiceTests
     [InlineData(GenerationMode.Lazy, 1, 3, 1, 3, 1)] // any other node: its children
     public async Task RetryingAFailedNodeQueuesWhatItsJobWouldHaveGenerated(GenerationMode mode, int depth, int treeDepth, int levels, int nodes, int calls)
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var user = await w.UserAsync();
         var (tree, seed) = await w.TreeAsync(user, breadth: 3, depth: treeDepth, mode: mode);
         var node = depth == 0 ? seed : await w.NodeAsync(tree, seed);
@@ -363,7 +363,7 @@ public class GenerationServiceTests
     [InlineData(NodeStatus.Generating)]
     public async Task OnlyAFailedNodeCanBeRetried(NodeStatus status)
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var user = await w.UserAsync();
         var (tree, seed) = await w.TreeAsync(user);
         var node = await w.NodeAsync(tree, seed, status: status);
@@ -375,7 +375,7 @@ public class GenerationServiceTests
     [Fact]
     public async Task AFailedNodeAtTheTreesDepthHasNothingToRetry()
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var user = await w.UserAsync();
         var (tree, seed) = await w.TreeAsync(user, depth: 1);
         var leaf = await w.NodeAsync(tree, seed, status: NodeStatus.Error);
@@ -386,7 +386,7 @@ public class GenerationServiceTests
     [Fact]
     public async Task ARetryOverTheQuotaIsRefusedAndOneThatNeedsAKeyOrAnotherUsersNodeToo()
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var user = await w.UserAsync();
         var keyless = await w.UserAsync(withKey: false);
         var (tree, seed) = await w.TreeAsync(user, breadth: 2, depth: 2);
@@ -450,7 +450,7 @@ public class GenerationServiceTests
     [Fact]
     public async Task OnlyTheUsersQueuedAndRunningJobsReserveNodes()
     {
-        await using var w = await GenerationWorld.CreateAsync();
+        await using var w = await GenerationWorld.CreateAsync(database);
         var user = await w.UserAsync();
         var other = await w.UserAsync(key: "sk-ant-FIXTURE-other-0003");
         var (tree, seed) = await w.TreeAsync(user, breadth: 3, depth: 3);
