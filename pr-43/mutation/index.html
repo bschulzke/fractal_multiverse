@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Mutation testing</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{font-family:system-ui,sans-serif;max-width:72rem;margin:2rem auto;padding:0 1rem;line-height:1.5}table{border-collapse:collapse;margin:.5rem 0 1.5rem}td,th{border:1px solid #ccc;padding:.25rem .5rem;text-align:left;vertical-align:top}code{font-size:.85em;word-break:break-word}</style>
+</head><body>
+<p><a href="../">← Evidence page</a></p>
+<h1>Mutation testing</h1>
+<p><b>Score: 91.6%</b> (1518 of 1658 planted bugs caught). CI fails below 80%. Commit <code>4867ded</code>. <a href="https://github.com/bschulzke/fractal_multiverse/actions/runs/48881013934">CI run</a>.</p>
+<p>Stryker.NET plants one small bug at a time in the risk modules (docs/verification.md, section 8) and runs the server's tests against each. A planted bug the tests catch is <i>killed</i>; one they miss <i>survived</i>, or ran in code no test reaches. The acceptance tests aren't part of this run.</p>
+<h2>By file</h2>
+<table><tr><th>File</th><th>Score</th><th>Caught</th><th>Missed</th></tr>
+<tr><td><code>ApiKeys/AnthropicKeyValidator.cs</code></td><td>100.0%</td><td>13</td><td>0</td></tr>
+<tr><td><code>ApiKeys/ApiKeyService.cs</code></td><td>79.1%</td><td>34</td><td>9</td></tr>
+<tr><td><code>ApiKeys/KeyedHasher.cs</code></td><td>92.3%</td><td>12</td><td>1</td></tr>
+<tr><td><code>Auth/AccountService.cs</code></td><td>100.0%</td><td>37</td><td>0</td></tr>
+<tr><td><code>Auth/AuthSetup.cs</code></td><td>94.3%</td><td>133</td><td>8</td></tr>
+<tr><td><code>Configuration/StartupChecks.cs</code></td><td>94.1%</td><td>32</td><td>2</td></tr>
+<tr><td><code>Data/PostgresErrors.cs</code></td><td>100.0%</td><td>3</td><td>0</td></tr>
+<tr><td><code>Domain/RegenerationPlan.cs</code></td><td>92.0%</td><td>46</td><td>4</td></tr>
+<tr><td><code>Domain/TreeRules.cs</code></td><td>100.0%</td><td>30</td><td>0</td></tr>
+<tr><td><code>Endpoints/AccountEndpoints.cs</code></td><td>93.9%</td><td>46</td><td>3</td></tr>
+<tr><td><code>Endpoints/EditingEndpoints.cs</code></td><td>100.0%</td><td>24</td><td>0</td></tr>
+<tr><td><code>Endpoints/GenerationEndpoints.cs</code></td><td>96.3%</td><td>26</td><td>1</td></tr>
+<tr><td><code>Endpoints/TreeEndpoints.cs</code></td><td>92.6%</td><td>50</td><td>4</td></tr>
+<tr><td><code>Generation/ChildrenParser.cs</code></td><td>98.6%</td><td>70</td><td>1</td></tr>
+<tr><td><code>Generation/ClaudeClient.cs</code></td><td>91.8%</td><td>45</td><td>4</td></tr>
+<tr><td><code>Generation/GenerationPrompt.cs</code></td><td>98.6%</td><td>142</td><td>2</td></tr>
+<tr><td><code>Generation/GenerationQuota.cs</code></td><td>80.0%</td><td>8</td><td>2</td></tr>
+<tr><td><code>Generation/GenerationService.cs</code></td><td>95.5%</td><td>106</td><td>5</td></tr>
+<tr><td><code>Generation/GenerationWorker.cs</code></td><td>73.2%</td><td>41</td><td>15</td></tr>
+<tr><td><code>Generation/JobStore.cs</code></td><td>80.7%</td><td>121</td><td>29</td></tr>
+<tr><td><code>Generation/ModelCatalog.cs</code></td><td>78.3%</td><td>18</td><td>5</td></tr>
+<tr><td><code>Generation/Regenerations.cs</code></td><td>83.7%</td><td>87</td><td>17</td></tr>
+<tr><td><code>Generation/TreeEvents.cs</code></td><td>69.7%</td><td>23</td><td>10</td></tr>
+<tr><td><code>Logging/KeyRedactor.cs</code></td><td>92.0%</td><td>23</td><td>2</td></tr>
+<tr><td><code>Trees/EditingService.cs</code></td><td>91.1%</td><td>82</td><td>8</td></tr>
+<tr><td><code>Trees/TreeRequests.cs</code></td><td>97.5%</td><td>154</td><td>4</td></tr>
+<tr><td><code>Trees/TreeService.cs</code></td><td>96.6%</td><td>112</td><td>4</td></tr>
+</table>
+<h2>Planted bugs the tests missed</h2>
+<h3><code>ApiKeys/ApiKeyService.cs</code></h3>
+<table><tr><th>Line</th><th>Status</th><th>Mutation</th><th>Original line</th><th>Replaced with</th></tr>
+<tr><td>51</td><td>Survived</td><td>Statement mutation</td><td><code>ArgumentNullException.ThrowIfNull(key);</code></td><td><code>;</code></td></tr>
+<tr><td>77</td><td>Survived</td><td>PostIncrementExpression to PostDecrementExpression mutation</td><td><code>for (var attempt = 1; ; attempt++)</code></td><td><code>attempt--</code></td></tr>
+<tr><td>83</td><td>Survived</td><td>Logical mutation</td><td><code>catch (Exception ex) when (attempt &lt; MaxAttempts &amp;&amp; PostgresErrors.IsRetryable(ex))</code></td><td><code>attempt &lt; MaxAttempts || PostgresErrors.IsRetryable(ex)</code></td></tr>
+<tr><td>83</td><td>Survived</td><td>Equality mutation</td><td><code>catch (Exception ex) when (attempt &lt; MaxAttempts &amp;&amp; PostgresErrors.IsRetryable(ex))</code></td><td><code>attempt &gt; MaxAttempts</code></td></tr>
+<tr><td>83</td><td>Survived</td><td>Equality mutation</td><td><code>catch (Exception ex) when (attempt &lt; MaxAttempts &amp;&amp; PostgresErrors.IsRetryable(ex))</code></td><td><code>attempt &lt;= MaxAttempts</code></td></tr>
+<tr><td>85</td><td>Survived</td><td>Statement mutation</td><td><code>db.ChangeTracker.Clear();</code></td><td><code>;</code></td></tr>
+<tr><td>120</td><td>Survived</td><td>Statement mutation</td><td><code>await tx.RollbackAsync(ct);</code></td><td><code>;</code></td></tr>
+<tr><td>121</td><td>Survived</td><td>Statement mutation</td><td><code>db.ChangeTracker.Clear();</code></td><td><code>;</code></td></tr>
+<tr><td>136</td><td>Survived</td><td>Statement mutation</td><td><code>await db.Database.ExecuteSqlInterpolatedAsync($&quot;&quot;&quot;SELECT 1 FROM users WHERE &quot;Id&quot; = {userId} FOR UPDATE&quot;&quot;&quot;, ct);</code></td><td><code>;</code></td></tr>
+</table>
+<h3><code>ApiKeys/KeyedHasher.cs</code></h3>
+<table><tr><th>Line</th><th>Status</th><th>Mutation</th><th>Original line</th><th>Replaced with</th></tr>
+<tr><td>36</td><td>Survived</td><td>Statement mutation</td><td><code>ArgumentNullException.ThrowIfNull(key);</code></td><td><code>;</code></td></tr>
+</table>
+<h3><code>Auth/AuthSetup.cs</code></h3>
+<table><tr><th>Line</th><th>Status</th><th>Mutation</th><th>Original line</th><th>Replaced with</th></tr>
+<tr><td>176</td><td>Survived</td><td>Statement mutation</td><td><code>return;</code></td><td><code>;</code></td></tr>
+<tr><td>185</td><td>Survived</td><td>String mutation</td><td><code>ctx.ReturnUri = &quot;/&quot;;</code></td><td><code>&quot;&quot;</code></td></tr>
+<tr><td>190</td><td>Survived</td><td>Conditional (false) mutation</td><td><code>var userId = ctx.Principal is null ? null : AppClaims.UserIdOf(ctx.Principal);</code></td><td><code>(false?null :AppClaims.UserIdOf(ctx.Principal))</code></td></tr>
+<tr><td>191</td><td>Survived</td><td>Conditional (false) mutation</td><td><code>var sessionId = ctx.Principal is null ? null : AppClaims.SessionIdOf(ctx.Principal);</code></td><td><code>(false?null :AppClaims.SessionIdOf(ctx.Principal))</code></td></tr>
+<tr><td>230</td><td>Survived</td><td>Statement mutation</td><td><code>break;</code></td><td><code>;</code></td></tr>
+<tr><td>239</td><td>Survived</td><td>Logical mutation</td><td><code>if (ctx.Identity is null || string.IsNullOrEmpty(providerUserId) || providerUserId.Length &gt; 128)</code></td><td><code>ctx.Identity is null &amp;&amp; string.IsNullOrEmpty(providerUserId)</code></td></tr>
+<tr><td>256</td><td>Survived</td><td>Statement mutation</td><td><code>request.Headers.UserAgent.Add(new ProductInfoHeaderValue(&quot;FractalMultiverse&quot;, &quot;1.0&quot;));</code></td><td><code>;</code></td></tr>
+<tr><td>256</td><td>Survived</td><td>String mutation</td><td><code>request.Headers.UserAgent.Add(new ProductInfoHeaderValue(&quot;FractalMultiverse&quot;, &quot;1.0&quot;));</code></td><td><code>&quot;&quot;</code></td></tr>
+</table>
+<h3><code>Configuration/StartupChecks.cs</code></h3>
+<table><tr><th>Line</th><th>Status</th><th>Mutation</th><th>Original line</th><th>Replaced with</th></tr>
+<tr><td>17</td><td>Survived</td><td>Statement mutation</td><td><code>ArgumentNullException.ThrowIfNull(config);</code></td><td><code>;</code></td></tr>
+<tr><td>18</td><td>Survived</td><td>Statement mutation</td><td><code>ArgumentNullException.ThrowIfNull(env);</code></td><td><code>;</code></td></tr>
+</table>
+<h3><code>Domain/RegenerationPlan.cs</code></h3>
+<table><tr><th>Line</th><th>Status</th><th>Mutation</th><th>Original line</th><th>Replaced with</th></tr>
+<tr><td>47</td><td>Survived</td><td>Statement mutation</td><td><code>ArgumentNullException.ThrowIfNull(nodes);</code></td><td><code>;</code></td></tr>
+<tr><td>52</td><td>Survived</td><td>String mutation</td><td><code>throw new ArgumentException(&quot;The root isn&#39;t one of the nodes.&quot;, nameof(rootId));</code></td><td><code>&quot;&quot;</code></td></tr>
+<tr><td>59</td><td>Survived</td><td>Collection initializer mutation</td><td><code>var seen = new HashSet&lt;Guid&gt; { rootId };</code></td><td><code>new HashSet&lt;Guid&gt; {}</code></td></tr>
+<tr><td>82</td><td>Survived</td><td>Linq method mutation (Prepend() to Append())</td><td><code>foreach (var node in below.Where(n =&gt; kept.Contains(n.Id)).Prepend(root))</code></td><td><code>below.Where(n =&gt; kept.Contains(n.Id)).Append</code></td></tr>
+</table>
+<h3><code>Endpoints/AccountEndpoints.cs</code></h3>
+<table><tr><th>Line</th><th>Status</th><th>Mutation</th><th>Original line</th><th>Replaced with</th></tr>
+<tr><td>40</td><td>Survived</td><td>Object initializer mutation</td><td><code>return Results.Challenge(new AuthenticationProperties { RedirectUri = &quot;/&quot; }, [scheme]);</code></td><td><code>new AuthenticationProperties {}</code></td></tr>
+<tr><td>40</td><td>Survived</td><td>String mutation</td><td><code>return Results.Challenge(new AuthenticationProperties { RedirectUri = &quot;/&quot; }, [scheme]);</code></td><td><code>&quot;&quot;</code></td></tr>
+<tr><td>61</td><td>Survived</td><td>Conditional (false) mutation</td><td><code>return me is null</code></td><td><code>(false?Results.Unauthorized()
+:Results.Ok(new MeResponse(me.Id, me.Email, me.Provider.ToString().ToLowerInvariant(), me.ActivatedAt)))</code></td></tr>
+</table>
+<h3><code>Endpoints/GenerationEndpoints.cs</code></h3>
+<table><tr><th>Line</th><th>Status</th><th>Mutation</th><th>Original line</th><th>Replaced with</th></tr>
+<tr><td>81</td><td>No test runs this code</td><td>String mutation</td><td><code>_ =&gt; throw new InvalidOperationException($&quot;No response for {result.Outcome}.&quot;),</code></td><td><code>$&quot;&quot;</code></td></tr>
+</table>
+<h3><code>Endpoints/TreeEndpoints.cs</code></h3>
+<table><tr><th>Line</th><th>Status</th><th>Mutation</th><th>Original line</th><th>Replaced with</th></tr>
+<tr><td>102</td><td>No test runs this code</td><td>String mutation</td><td><code>AppClaims.UserIdOf(user) ?? throw new InvalidOperationException(&quot;A signed-in request has no user ID.&quot;);</code></td><td><code>&quot;&quot;</code></td></tr>
+<tr><td>121</td><td>No test runs this code</td><td>String mutation</td><td><code>_ =&gt; throw new InvalidOperationException($&quot;No response for {result.Outcome}.&quot;),</code></td><td><code>$&quot;&quot;</code></td></tr>
+<tr><td>139</td><td>Survived</td><td>Block removal mutation</td><td><code>{</code></td><td><code>{}</code></td></tr>
+<tr><td>143</td><td>Survived</td><td>Block removal mutation</td><td><code>{</code></td><td><code>{}</code></td></tr>
+</table>
+<h3><code>Generation/ChildrenParser.cs</code></h3>
+<table><tr><th>Line</th><th>Status</th><th>Mutation</th><th>Original line</th><th>Replaced with</th></tr>
+<tr><td>44</td><td>Survived</td><td>Statement mutation</td><td><code>break;</code></td><td><code>;</code></td></tr>
+</table>
+<h3><code>Generation/ClaudeClient.cs</code></h3>
+<table><tr><th>Line</th><th>Status</th><th>Mutation</th><th>Original line</th><th>Replaced with</th></tr>
+<tr><td>119</td><td>Survived</td><td>Equality mutation</td><td><code>return wait &gt; TimeSpan.Zero ? wait : TimeSpan.Zero;</code></td><td><code>wait &gt;= TimeSpan.Zero</code></td></tr>
+<tr><td>122</td><td>Survived</td><td>Linq method mutation (FirstOrDefault() to First())</td><td><code>&amp;&amp; double.TryParse(values.FirstOrDefault(), NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds)</code></td><td><code>values.First</code></td></tr>
+<tr><td>123</td><td>Survived</td><td>Equality mutation</td><td><code>&amp;&amp; seconds &gt;= 0</code></td><td><code>seconds &gt; 0</code></td></tr>
+<tr><td>144</td><td>Survived</td><td>Statement mutation</td><td><code>await stream.FlushAsync();</code></td><td><code>;</code></td></tr>
+</table>
+<h3><code>Generation/GenerationPrompt.cs</code></h3>
+<table><tr><th>Line</th><th>Status</th><th>Mutation</th><th>Original line</th><th>Replaced with</th></tr>
+<tr><td>92</td><td>Survived</td><td>Statement mutation</td><td><code>text.AppendLine();</code></td><td><code>;</code></td></tr>
+<tr><td>116</td><td>Survived</td><td>Statement mutation</td><td><code>text.AppendLine();</code></td><td><code>;</code></td></tr>
+</table>
+<h3><code>Generation/GenerationQuota.cs</code></h3>
+<table><tr><th>Line</th><th>Status</th><th>Mutation</th><th>Original line</th><th>Replaced with</th></tr>
+<tr><td>18</td><td>Survived</td><td>Statement mutation</td><td><code>ArgumentNullException.ThrowIfNull(activeJobs);</code></td><td><code>;</code></td></tr>
+<tr><td>24</td><td>Survived</td><td>Statement mutation</td><td><code>ArgumentNullException.ThrowIfNull(activeJobs);</code></td><td><code>;</code></td></tr>
+</table>
+<h3><code>Generation/GenerationService.cs</code></h3>
+<table><tr><th>Line</th><th>Status</th><th>Mutation</th><th>Original line</th><th>Replaced with</th></tr>
+<tr><td>81</td><td>Survived</td><td>Conditional (true) mutation</td><td><code>var levels = tree.GenerationMode == GenerationMode.Lazy ? Math.Min(2, tree.Depth) : tree.Depth;</code></td><td><code>(true?Math.Min(2, tree.Depth) :tree.Depth)</code></td></tr>
+<tr><td>225</td><td>Survived</td><td>Statement mutation</td><td><code>await TreeEvents.NotifyAsync(db, tree.Id, [node.Id], ct);</code></td><td><code>;</code></td></tr>
+<tr><td>234</td><td>Survived</td><td>Conditional (false) mutation</td><td><code>var node = tree is null ? null : await db.Nodes.SingleOrDefaultAsync(n =&gt; n.Id == nodeId &amp;&amp; n.TreeId == treeId, ct);</code></td><td><code>(false?null :await db.Nodes.SingleOrDefaultAsync(n =&gt; n.Id == nodeId &amp;&amp; n.TreeId == treeId, ct))</code></td></tr>
+<tr><td>235</td><td>Survived</td><td>Conditional (true) mutation</td><td><code>return tree is not null &amp;&amp; node is not null ? (tree, node) : null;</code></td><td><code>(true?(tree, node) :null)</code></td></tr>
+<tr><td>235</td><td>Survived</td><td>Logical mutation</td><td><code>return tree is not null &amp;&amp; node is not null ? (tree, node) : null;</code></td><td><code>tree is not null || node is not null</code></td></tr>
+</table>
+<h3><code>Generation/GenerationWorker.cs</code></h3>
+<table><tr><th>Line</th><th>Status</th><th>Mutation</th><th>Original line</th><th>Replaced with</th></tr>
+<tr><td>81</td><td>Survived</td><td>Equality mutation</td><td><code>if (DateTimeOffset.UtcNow &gt;= nextSweep)</code></td><td><code>DateTimeOffset.UtcNow &gt; nextSweep</code></td></tr>
+<tr><td>84</td><td>Survived</td><td>Arithmetic mutation</td><td><code>nextSweep = DateTimeOffset.UtcNow + _timings.Sweep;</code></td><td><code>DateTimeOffset.UtcNow - _timings.Sweep</code></td></tr>
+<tr><td>91</td><td>Survived</td><td>Statement mutation</td><td><code>await Task.WhenAny(sent.Task, run);</code></td><td><code>;</code></td></tr>
+<tr><td>95</td><td>Survived</td><td>Statement mutation</td><td><code>await signal.WaitAsync(_timings.Poll, stoppingToken);</code></td><td><code>;</code></td></tr>
+<tr><td>100</td><td>Survived</td><td>Statement mutation</td><td><code>return;</code></td><td><code>;</code></td></tr>
+<tr><td>105</td><td>No test runs this code</td><td>Statement mutation</td><td><code>LogWorkerFailed(logger, ex.GetType().Name);</code></td><td><code>;</code></td></tr>
+<tr><td>106</td><td>No test runs this code</td><td>Statement mutation</td><td><code>await Task.Delay(_timings.Poll, stoppingToken).ContinueWith(_ =&gt; { }, TaskScheduler.Default);</code></td><td><code>;</code></td></tr>
+<tr><td>116</td><td>Survived</td><td>Statement mutation</td><td><code>await Task.Yield();</code></td><td><code>;</code></td></tr>
+<tr><td>130</td><td>Survived</td><td>Statement mutation</td><td><code>LogJobStopped(logger, job.Id, ex.GetType().Name);</code></td><td><code>;</code></td></tr>
+<tr><td>137</td><td>Survived</td><td>Statement mutation</td><td><code>await renewing;</code></td><td><code>;</code></td></tr>
+<tr><td>180</td><td>No test runs this code</td><td>String mutation</td><td><code>await store.FailAsync(job, last?.Reason ?? &quot;no calls left&quot;, GenerationMessages.Failed, ct);</code></td><td><code>&quot;&quot;</code></td></tr>
+<tr><td>200</td><td>Survived</td><td>Statement mutation</td><td><code>await Task.Delay(_timings.Renew, stop);</code></td><td><code>;</code></td></tr>
+<tr><td>205</td><td>Survived</td><td>Statement mutation</td><td><code>return;</code></td><td><code>;</code></td></tr>
+<tr><td>215</td><td>No test runs this code</td><td>Statement mutation</td><td><code>LogRenewFailed(logger, job.Id, ex.GetType().Name);</code></td><td><code>;</code></td></tr>
+<tr><td>228</td><td>No test runs this code</td><td>Statement mutation</td><td><code>LogFailFailed(logger, job.Id, ex.GetType().Name);</code></td><td><code>;</code></td></tr>
+</table>
+<h3><code>Generation/JobStore.cs</code></h3>
+<table><tr><th>Line</th><th>Status</th><th>Mutation</th><th>Original line</th><th>Replaced with</th></tr>
+<tr><td>47</td><td>Survived</td><td>Statement mutation</td><td><code>await db.Database.ExecuteSqlInterpolatedAsync($&quot;SELECT pg_advisory_xact_lock({ClaimLockId})&quot;, ct);</code></td><td><code>;</code></td></tr>
+<tr><td>68</td><td>Survived</td><td>Statement mutation</td><td><code>await tx.CommitAsync(ct);</code></td><td><code>;</code></td></tr>
+<tr><td>72</td><td>Survived</td><td>Equality mutation</td><td><code>if (await SetParentStatusAsync(db, row.ParentNodeId, row.RegenerationId, NodeStatus.Generating, null, [NodeStatus.Pending], ct) &gt; 0)</code></td><td><code>await SetParentStatusAsync(db, row.ParentNodeId, row.RegenerationId, NodeStatus.Generating, null, [NodeStatus.Pending], ct) &lt; 0</code></td></tr>
+<tr><td>72</td><td>Survived</td><td>Equality mutation</td><td><code>if (await SetParentStatusAsync(db, row.ParentNodeId, row.RegenerationId, NodeStatus.Generating, null, [NodeStatus.Pending], ct) &gt; 0)</code></td><td><code>await SetParentStatusAsync(db, row.ParentNodeId, row.RegenerationId, NodeStatus.Generating, null, [NodeStatus.Pending], ct) &gt;= 0</code></td></tr>
+<tr><td>72</td><td>Survived</td><td>Negate expression</td><td><code>if (await SetParentStatusAsync(db, row.ParentNodeId, row.RegenerationId, NodeStatus.Generating, null, [NodeStatus.Pending], ct) &gt; 0)</code></td><td><code>!(await SetParentStatusAsync(db, row.ParentNodeId, row.RegenerationId, NodeStatus.Generating, null, [NodeStatus.Pending], ct) &gt; 0)</code></td></tr>
+<tr><td>74</td><td>Survived</td><td>Statement mutation</td><td><code>await TreeEvents.NotifyAsync(db, row.TreeId, [row.ParentNodeId], ct);</code></td><td><code>;</code></td></tr>
+<tr><td>129</td><td>Survived</td><td>Linq method mutation (SingleOrDefault() to Single())</td><td><code>if (nodes.SingleOrDefault(n =&gt; n.RegenerationId == regeneration) is not { } root)</code></td><td><code>nodes.Single</code></td></tr>
+<tr><td>141</td><td>Survived</td><td>Conditional (false) mutation</td><td><code>return context is null ? null : new JobInput(context, tree.Model, key);</code></td><td><code>(false?null :new JobInput(context, tree.Model, key))</code></td></tr>
+<tr><td>148</td><td>Survived</td><td>Statement mutation</td><td><code>ArgumentNullException.ThrowIfNull(nodes);</code></td><td><code>;</code></td></tr>
+<tr><td>193</td><td>Survived</td><td>Statement mutation</td><td><code>await db.Database.ExecuteSqlInterpolatedAsync($&quot;&quot;&quot;SELECT 1 FROM users WHERE &quot;Id&quot; = {job.UserId} FOR UPDATE&quot;&quot;&quot;, ct);</code></td><td><code>;</code></td></tr>
+<tr><td>215</td><td>Survived</td><td>Statement mutation</td><td><code>await TreeEvents.NotifyAsync(db, job.TreeId, [parent.Id], ct);</code></td><td><code>;</code></td></tr>
+<tr><td>222</td><td>Survived</td><td>UnaryMinusExpression to UnaryPlusExpression mutation</td><td><code>var lastSibling = await db.Nodes.IgnoreQueryFilters().Where(n =&gt; n.ParentId == parent!.Id).MaxAsync(n =&gt; (int?)n.SortOrder, ct) ?? -1;</code></td><td><code>+1</code></td></tr>
+<tr><td>270</td><td>Survived</td><td>Statement mutation</td><td><code>await db.Trees.Where(t =&gt; t.Id == job.TreeId).ExecuteUpdateAsync(s =&gt; s.SetProperty(t =&gt; t.UpdatedAt, now), ct);</code></td><td><code>;</code></td></tr>
+<tr><td>270</td><td>Survived</td><td>Equality mutation</td><td><code>await db.Trees.Where(t =&gt; t.Id == job.TreeId).ExecuteUpdateAsync(s =&gt; s.SetProperty(t =&gt; t.UpdatedAt, now), ct);</code></td><td><code>t.Id != job.TreeId</code></td></tr>
+<tr><td>271</td><td>Survived</td><td>Statement mutation</td><td><code>await TreeEvents.NotifyAsync(db, job.TreeId, changed, ct);</code></td><td><code>;</code></td></tr>
+<tr><td>280</td><td>Survived</td><td>Statement mutation</td><td><code>await db.Trees.Where(t =&gt; t.Id == job.TreeId).ExecuteUpdateAsync(s =&gt; s.SetProperty(t =&gt; t.UpdatedAt, now), ct);</code></td><td><code>;</code></td></tr>
+<tr><td>280</td><td>Survived</td><td>Equality mutation</td><td><code>await db.Trees.Where(t =&gt; t.Id == job.TreeId).ExecuteUpdateAsync(s =&gt; s.SetProperty(t =&gt; t.UpdatedAt, now), ct);</code></td><td><code>t.Id != job.TreeId</code></td></tr>
+<tr><td>281</td><td>Survived</td><td>Statement mutation</td><td><code>await TreeEvents.NotifyAsync(db, job.TreeId, [parent.Id, .. added.Select(n =&gt; n.Id)], ct);</code></td><td><code>;</code></td></tr>
+<tr><td>298</td><td>Survived</td><td>Statement mutation</td><td><code>await db.Database.ExecuteSqlInterpolatedAsync($&quot;&quot;&quot;SELECT 1 FROM users WHERE &quot;Id&quot; = {job.UserId} FOR UPDATE&quot;&quot;&quot;, ct);</code></td><td><code>;</code></td></tr>
+<tr><td>311</td><td>Survived</td><td>Statement mutation</td><td><code>await TreeEvents.NotifyAsync(db, job.TreeId, [job.ParentNodeId], ct);</code></td><td><code>;</code></td></tr>
+<tr><td>343</td><td>Survived</td><td>Statement mutation</td><td><code>continue;</code></td><td><code>;</code></td></tr>
+<tr><td>345</td><td>Survived</td><td>Equality mutation</td><td><code>if (await SetParentStatusAsync(db, row.ParentNodeId, row.RegenerationId,</code></td><td><code>await SetParentStatusAsync(db, row.ParentNodeId, row.RegenerationId,
+                requeued ? NodeStatus.Pending : NodeStatus.Error,
+                requeued ? null : GenerationMessages.Interrupted,
+                [NodeStatus.Pending, NodeStatus.Generating], ct) &lt; 0</code></td></tr>
+<tr><td>345</td><td>Survived</td><td>Equality mutation</td><td><code>if (await SetParentStatusAsync(db, row.ParentNodeId, row.RegenerationId,</code></td><td><code>await SetParentStatusAsync(db, row.ParentNodeId, row.RegenerationId,
+                requeued ? NodeStatus.Pending : NodeStatus.Error,
+                requeued ? null : GenerationMessages.Interrupted,
+                [NodeStatus.Pending, NodeStatus.Generating], ct) &gt;= 0</code></td></tr>
+<tr><td>345</td><td>Survived</td><td>Negate expression</td><td><code>if (await SetParentStatusAsync(db, row.ParentNodeId, row.RegenerationId,</code></td><td><code>!(await SetParentStatusAsync(db, row.ParentNodeId, row.RegenerationId,
+                requeued ? NodeStatus.Pending : NodeStatus.Error,
+                requeued ? null : GenerationMessages.Interrupted,
+                [NodeStatus.Pending, NodeStatus.Generating], ct) &gt; 0)</code></td></tr>
+<tr><td>350</td><td>Survived</td><td>Statement mutation</td><td><code>await TreeEvents.NotifyAsync(db, row.TreeId, [row.ParentNodeId], ct);</code></td><td><code>;</code></td></tr>
+<tr><td>380</td><td>Survived</td><td>Statement mutation</td><td><code>await TreeEvents.NotifyAsync(db, row.TreeId, [row.ParentNodeId], ct);</code></td><td><code>;</code></td></tr>
+<tr><td>409</td><td>Survived</td><td>Conditional (false) mutation</td><td><code>regenerationId is null</code></td><td><code>(false?SetNodeStatusAsync(db, nodeId, status, error, from, ct)
+:db.Nodes.IgnoreQueryFilters()
+                .Where(n =&gt; n.Id == nodeId &amp;&amp; from.Contains(n.Status) &amp;&amp; (n.StagedFor != null || n.RegenerationId == regenerationId))
+                .ExecuteUpdateAsync(s =&gt; s.SetProperty(n =&gt; n.Status, status).SetProperty(n =&gt; n.Error, error), ct))</code></td></tr>
+<tr><td>412</td><td>Survived</td><td>Logical mutation</td><td><code>.Where(n =&gt; n.Id == nodeId &amp;&amp; from.Contains(n.Status) &amp;&amp; (n.StagedFor != null || n.RegenerationId == regenerationId))</code></td><td><code>n.Id == nodeId &amp;&amp; from.Contains(n.Status) || (n.StagedFor != null || n.RegenerationId == regenerationId)</code></td></tr>
+<tr><td>412</td><td>Survived</td><td>Logical mutation</td><td><code>.Where(n =&gt; n.Id == nodeId &amp;&amp; from.Contains(n.Status) &amp;&amp; (n.StagedFor != null || n.RegenerationId == regenerationId))</code></td><td><code>n.Id == nodeId || from.Contains(n.Status)</code></td></tr>
+</table>
+<h3><code>Generation/ModelCatalog.cs</code></h3>
+<table><tr><th>Line</th><th>Status</th><th>Mutation</th><th>Original line</th><th>Replaced with</th></tr>
+<tr><td>67</td><td>Survived</td><td>Block removal mutation</td><td><code>{</code></td><td><code>{}</code></td></tr>
+<tr><td>74</td><td>Survived</td><td>Block removal mutation</td><td><code>{</code></td><td><code>{}</code></td></tr>
+<tr><td>78</td><td>Survived</td><td>Block removal mutation</td><td><code>{</code></td><td><code>{}</code></td></tr>
+<tr><td>81</td><td>No test runs this code</td><td>LogicalNotExpression to un-LogicalNotExpression mutation</td><td><code>catch (OperationCanceledException) when (!ct.IsCancellationRequested)</code></td><td><code>ct.IsCancellationRequested</code></td></tr>
+<tr><td>82</td><td>No test runs this code</td><td>Block removal mutation</td><td><code>{</code></td><td><code>{}</code></td></tr>
+</table>
+<h3><code>Generation/Regenerations.cs</code></h3>
+<table><tr><th>Line</th><th>Status</th><th>Mutation</th><th>Original line</th><th>Replaced with</th></tr>
+<tr><td>86</td><td>Survived</td><td>Statement mutation</td><td><code>await db.SaveChangesAsync(ct);</code></td><td><code>;</code></td></tr>
+<tr><td>93</td><td>Survived</td><td>Logical mutation</td><td><code>.Where(n =&gt; n.TreeId == tree.Id &amp;&amp; refilled.Contains(n.Id))</code></td><td><code>n.TreeId == tree.Id || refilled.Contains(n.Id)</code></td></tr>
+<tr><td>129</td><td>Survived</td><td>Statement mutation</td><td><code>await DiscardAsync(db, userId, regenerationId, ct);</code></td><td><code>;</code></td></tr>
+<tr><td>148</td><td>Survived</td><td>Logical mutation</td><td><code>.Where(n =&gt; n.RegenerationId == regenerationId &amp;&amp; n.TreeId == treeId &amp;&amp; (n.Status == NodeStatus.Pending || n.Status == NodeStatus.Generating))</code></td><td><code>n.RegenerationId == regenerationId &amp;&amp; n.TreeId == treeId || (n.Status == NodeStatus.Pending || n.Status == NodeStatus.Generating)</code></td></tr>
+<tr><td>148</td><td>Survived</td><td>Logical mutation</td><td><code>.Where(n =&gt; n.RegenerationId == regenerationId &amp;&amp; n.TreeId == treeId &amp;&amp; (n.Status == NodeStatus.Pending || n.Status == NodeStatus.Generating))</code></td><td><code>n.RegenerationId == regenerationId || n.TreeId == treeId</code></td></tr>
+<tr><td>150</td><td>Survived</td><td>Equality mutation</td><td><code>if (roots &gt; 0)</code></td><td><code>roots &lt; 0</code></td></tr>
+<tr><td>150</td><td>Survived</td><td>Equality mutation</td><td><code>if (roots &gt; 0)</code></td><td><code>roots &gt;= 0</code></td></tr>
+<tr><td>150</td><td>Survived</td><td>Negate expression</td><td><code>if (roots &gt; 0)</code></td><td><code>!(roots &gt; 0)</code></td></tr>
+<tr><td>153</td><td>Survived</td><td>Statement mutation</td><td><code>await TreeEvents.NotifyAsync(db, treeId, [rootId], ct);</code></td><td><code>;</code></td></tr>
+<tr><td>169</td><td>Survived</td><td>Equality mutation</td><td><code>if (count &gt; 0)</code></td><td><code>count &gt;= 0</code></td></tr>
+<tr><td>180</td><td>Survived</td><td>Equality mutation</td><td><code>if (plan.Removed.Count &gt; 0)</code></td><td><code>plan.Removed.Count &gt;= 0</code></td></tr>
+<tr><td>191</td><td>Survived</td><td>Equality mutation</td><td><code>added = await all.Where(n =&gt; n.StagedFor == id).Select(n =&gt; n.Id).ToListAsync(ct);</code></td><td><code>n.StagedFor != id</code></td></tr>
+<tr><td>195</td><td>Survived</td><td>Equality mutation</td><td><code>if (keptIds.Count &gt; 0)</code></td><td><code>keptIds.Count &gt;= 0</code></td></tr>
+<tr><td>204</td><td>Survived</td><td>Logical mutation</td><td><code>await kept.Where(n =&gt; n.Status != NodeStatus.Ready</code></td><td><code>n.Status != NodeStatus.Ready
+                    || !db.GenerationJobs.Any(j =&gt; j.ParentNodeId == n.Id &amp;&amp; (j.Status == JobStatus.Queued || j.Status == JobStatus.Running))</code></td></tr>
+<tr><td>205</td><td>Survived</td><td>Linq method mutation (Any() to All())</td><td><code>&amp;&amp; !db.GenerationJobs.Any(j =&gt; j.ParentNodeId == n.Id &amp;&amp; (j.Status == JobStatus.Queued || j.Status == JobStatus.Running)))</code></td><td><code>db.GenerationJobs.All</code></td></tr>
+<tr><td>205</td><td>Survived</td><td>Equality mutation</td><td><code>&amp;&amp; !db.GenerationJobs.Any(j =&gt; j.ParentNodeId == n.Id &amp;&amp; (j.Status == JobStatus.Queued || j.Status == JobStatus.Running)))</code></td><td><code>j.ParentNodeId != n.Id</code></td></tr>
+<tr><td>205</td><td>Survived</td><td>Logical mutation</td><td><code>&amp;&amp; !db.GenerationJobs.Any(j =&gt; j.ParentNodeId == n.Id &amp;&amp; (j.Status == JobStatus.Queued || j.Status == JobStatus.Running)))</code></td><td><code>j.Status == JobStatus.Queued &amp;&amp; j.Status == JobStatus.Running</code></td></tr>
+</table>
+<h3><code>Generation/TreeEvents.cs</code></h3>
+<table><tr><th>Line</th><th>Status</th><th>Mutation</th><th>Original line</th><th>Replaced with</th></tr>
+<tr><td>23</td><td>Survived</td><td>Statement mutation</td><td><code>ArgumentNullException.ThrowIfNull(db);</code></td><td><code>;</code></td></tr>
+<tr><td>24</td><td>Survived</td><td>Statement mutation</td><td><code>ArgumentNullException.ThrowIfNull(nodeIds);</code></td><td><code>;</code></td></tr>
+<tr><td>64</td><td>Survived</td><td>Boolean mutation</td><td><code>SingleReader = true,</code></td><td><code>false</code></td></tr>
+<tr><td>92</td><td>Survived</td><td>Statement mutation</td><td><code>_streams.TryRemove(new KeyValuePair&lt;Guid, ConcurrentDictionary&lt;Channel&lt;Guid&gt;, byte&gt;&gt;(treeId, streams));</code></td><td><code>;</code></td></tr>
+<tr><td>141</td><td>Survived</td><td>Statement mutation</td><td><code>return;</code></td><td><code>;</code></td></tr>
+<tr><td>143</td><td>No test runs this code</td><td>Equality mutation</td><td><code>catch (Exception ex) when (ex is NpgsqlException or InvalidOperationException or System.Net.Sockets.SocketException or IOException)</code></td><td><code>ex is not NpgsqlException or InvalidOperationException or System.Net.Sockets.SocketException or IOException</code></td></tr>
+<tr><td>143</td><td>No test runs this code</td><td>Logical mutation</td><td><code>catch (Exception ex) when (ex is NpgsqlException or InvalidOperationException or System.Net.Sockets.SocketException or IOException)</code></td><td><code>NpgsqlException or InvalidOperationException and System.Net.Sockets.SocketException</code></td></tr>
+<tr><td>145</td><td>No test runs this code</td><td>Statement mutation</td><td><code>LogListenFailed(logger, ex.GetType().Name);</code></td><td><code>;</code></td></tr>
+<tr><td>149</td><td>No test runs this code</td><td>Statement mutation</td><td><code>await Task.Delay(ReconnectDelay, stoppingToken);</code></td><td><code>;</code></td></tr>
+<tr><td>153</td><td>No test runs this code</td><td>Statement mutation</td><td><code>return;</code></td><td><code>;</code></td></tr>
+</table>
+<h3><code>Logging/KeyRedactor.cs</code></h3>
+<table><tr><th>Line</th><th>Status</th><th>Mutation</th><th>Original line</th><th>Replaced with</th></tr>
+<tr><td>18</td><td>Survived</td><td>Null coalescing mutation (remove left)</td><td><code>string.IsNullOrEmpty(text) ? text ?? &quot;&quot; : KeyPattern().Replace(text, Replacement);</code></td><td><code>&quot;&quot;</code></td></tr>
+<tr><td>35</td><td>Survived</td><td>Statement mutation</td><td><code>ArgumentNullException.ThrowIfNull(textWriter);</code></td><td><code>;</code></td></tr>
+</table>
+<h3><code>Trees/EditingService.cs</code></h3>
+<table><tr><th>Line</th><th>Status</th><th>Mutation</th><th>Original line</th><th>Replaced with</th></tr>
+<tr><td>105</td><td>Survived</td><td>String mutation</td><td><code>_ =&gt; throw new ArgumentOutOfRangeException(nameof(result), result.Outcome, &quot;Not a generation outcome.&quot;),</code></td><td><code>&quot;&quot;</code></td></tr>
+<tr><td>160</td><td>Survived</td><td>Statement mutation</td><td><code>await TreeEvents.NotifyAsync(db, treeId, [node.Id], ct);</code></td><td><code>;</code></td></tr>
+<tr><td>209</td><td>Survived</td><td>Statement mutation</td><td><code>await TreeEvents.NotifyAsync(db, treeId, changed, ct);</code></td><td><code>;</code></td></tr>
+<tr><td>211</td><td>Survived</td><td>Equality mutation</td><td><code>if (plan.Refills.Count &gt; 0)</code></td><td><code>plan.Refills.Count &lt; 0</code></td></tr>
+<tr><td>211</td><td>Survived</td><td>Equality mutation</td><td><code>if (plan.Refills.Count &gt; 0)</code></td><td><code>plan.Refills.Count &gt;= 0</code></td></tr>
+<tr><td>211</td><td>Survived</td><td>Negate expression</td><td><code>if (plan.Refills.Count &gt; 0)</code></td><td><code>!(plan.Refills.Count &gt; 0)</code></td></tr>
+<tr><td>213</td><td>Survived</td><td>Statement mutation</td><td><code>signal.Wake();</code></td><td><code>;</code></td></tr>
+<tr><td>223</td><td>Survived</td><td>Conditional (true) mutation</td><td><code>return rows.Count == 1 ? rows[0] : null;</code></td><td><code>(true?rows[0] :null)</code></td></tr>
+</table>
+<h3><code>Trees/TreeRequests.cs</code></h3>
+<table><tr><th>Line</th><th>Status</th><th>Mutation</th><th>Original line</th><th>Replaced with</th></tr>
+<tr><td>88</td><td>Survived</td><td>String mutation</td><td><code>var summary = r.Text(&quot;summary&quot;, &quot;Summary&quot;, Limits.Summary, required: false) ?? &quot;&quot;;</code></td><td><code>&quot;&quot;</code></td></tr>
+<tr><td>89</td><td>Survived</td><td>String mutation</td><td><code>var timeLabel = r.Text(&quot;timeLabel&quot;, &quot;Time label&quot;, Limits.TimeLabel, required: false) ?? &quot;&quot;;</code></td><td><code>&quot;&quot;</code></td></tr>
+<tr><td>90</td><td>Survived</td><td>String mutation</td><td><code>var divergence = r.Text(&quot;divergence&quot;, &quot;Divergence&quot;, Limits.Divergence, required: false) ?? &quot;&quot;;</code></td><td><code>&quot;&quot;</code></td></tr>
+<tr><td>138</td><td>Survived</td><td>Statement mutation</td><td><code>ArgumentNullException.ThrowIfNull(text);</code></td><td><code>;</code></td></tr>
+</table>
+<h3><code>Trees/TreeService.cs</code></h3>
+<table><tr><th>Line</th><th>Status</th><th>Mutation</th><th>Original line</th><th>Replaced with</th></tr>
+<tr><td>92</td><td>Survived</td><td>Statement mutation</td><td><code>ArgumentNullException.ThrowIfNull(settings);</code></td><td><code>;</code></td></tr>
+<tr><td>183</td><td>Survived</td><td>Statement mutation</td><td><code>ArgumentNullException.ThrowIfNull(input);</code></td><td><code>;</code></td></tr>
+<tr><td>293</td><td>Survived</td><td>Conditional (true) mutation</td><td><code>return rows.Count == 1 ? rows[0] : null;</code></td><td><code>(true?rows[0] :null)</code></td></tr>
+<tr><td>327</td><td>Survived</td><td>Statement mutation</td><td><code>ArgumentNullException.ThrowIfNull(nodes);</code></td><td><code>;</code></td></tr>
+</table>
+</body></html>
