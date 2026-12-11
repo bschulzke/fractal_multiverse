@@ -7,9 +7,10 @@
 //       GATE_KNOWN_SECRETS_FILE: a .env file whose values must not appear anywhere.
 //
 //   node tools/evidence/gate.mjs --self-test <canary-dir>
-//       Proves the gate can see: the canary (tests/acceptance/scripts/gate-canary.mjs)
-//       must be caught in its screenshot, its video and its transcript, the
-//       known secret must be caught, and the masked key must be unreadable.
+//       Proves the gate can see: every visible key of the canary
+//       (tests/acceptance/scripts/gate-canary.mjs) must be caught in its
+//       screenshot and its video, the first in its transcript, the known
+//       secret must be caught, and the masked key must be unreadable.
 //
 // Needs `tesseract` and `ffmpeg` on PATH.
 import { execFile } from 'node:child_process';
@@ -119,22 +120,45 @@ async function selfTest(dir) {
   // so count how many 6-character fragments of each key it read. The visible
   // key is the control: OCR must read plenty of its fragments, or this proves
   // nothing. The masked key must have none.
-  const ocrText = results.filter((r) => r.kind !== 'text').flatMap((r) => r.texts).join('\n').replace(/\s+/g, '');
-  const fragmentsRead = (key) => {
+  const fragmentsIn = (text, key) => {
+    const squashed = text.replace(/\s+/g, '');
     const body = key.slice('sk-ant-api03-'.length);
     let n = 0;
-    for (let i = 0; i + 6 <= body.length; i += 3) if (ocrText.includes(body.slice(i, i + 6))) n++;
+    for (let i = 0; i + 6 <= body.length; i += 3) if (squashed.includes(body.slice(i, i + 6))) n++;
     return n;
   };
-  const visibleRead = fragmentsRead(expect.visible);
-  const maskedRead = fragmentsRead(expect.masked);
-  console.log(`OCR read ${visibleRead} fragments of the visible key and ${maskedRead} of the masked key.`);
+  const ocrText = results.filter((r) => r.kind !== 'text').flatMap((r) => r.texts).join('\n');
+  const visible = expect.visible;
+  // The control is the first visible key, at <code>'s default size like the canary's only key before.
+  const visibleRead = fragmentsIn(ocrText, visible[0]);
+  const maskedRead = fragmentsIn(ocrText, expect.masked);
+  console.log(`OCR read ${visibleRead} fragments of the first visible key and ${maskedRead} of the masked key.`);
+  // Each visible key must be caught, not just one of them: OCR misreads
+  // different characters of each key. A key's line is the line of OCR text
+  // (in any frame, for a video) that holds most of its fragments, and that
+  // line alone must be a finding.
+  const keysCaught = (name) => {
+    const texts = by(name)?.texts ?? [];
+    return visible.filter((key) =>
+      texts.some((text) => {
+        let line = '';
+        let most = 0;
+        for (const l of text.split('\n')) {
+          const n = fragmentsIn(l, key);
+          if (n > most) [line, most] = [l, n];
+        }
+        return most > 0 && scanText(line, { source: name, ocr: true }).some((f) => f.rule === 'anthropic-key');
+      }),
+    ).length;
+  };
+  const inShot = keysCaught('canary.png');
+  const inVideo = keysCaught('canary.webm');
   const checks = [
-    ['the leaked key in the screenshot', caught('canary.png')],
-    ['the leaked key in the video', caught('canary.webm')],
+    [`every leaked key in the screenshot (${inShot} of ${visible.length})`, inShot === visible.length],
+    [`every leaked key in the video (${inVideo} of ${visible.length})`, inVideo === visible.length],
     ['the leaked key in the transcript', caught('canary-transcript.json')],
     ["this run's known secret", caught('canary-known-secret.html', 'known-secret')],
-    ['OCR reads the visible key (control for the next check)', visibleRead >= 5],
+    ['OCR reads the first visible key (control for the next check)', visibleRead >= 5],
     ['the masked key is unreadable', maskedRead === 0],
   ];
   for (const [what, ok] of checks) console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`);
