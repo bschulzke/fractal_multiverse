@@ -108,14 +108,15 @@ onUnmounted(() => {
 
 const STATUS_WORDS: Record<string, string> = { pending: 'Pending', generating: 'Generating', error: 'Error' }
 
-const hasGenerated = computed(() => tree.value?.nodes.some((n) => n.origin === 'generated') ?? false)
+/** Edited nodes were generated too; only the seed and custom nodes weren't. */
+const hasGenerated = computed(() => tree.value?.nodes.some((n) => n.origin !== 'custom') ?? false)
 const inProgress = computed(() => tree.value?.nodes.some((n) => n.status === 'pending' || n.status === 'generating') ?? false)
 /** Before anything is generated, the tree offers to start, with what that will add. */
 const canGenerate = computed(() => tree.value !== null && !hasGenerated.value && !inProgress.value)
 const projected = computed(() => (tree.value ? firstStepSize(tree.value.breadth, tree.value.depth, tree.value.generationMode) : null))
 
 function hasGeneratedChildren(node: TreeNode): boolean {
-  return tree.value?.nodes.some((n) => n.parentId === node.id && n.origin === 'generated') ?? false
+  return tree.value?.nodes.some((n) => n.parentId === node.id && n.origin !== 'custom') ?? false
 }
 
 /** Generated and edited nodes can be pinned and rerolled; the seed and custom nodes can't. */
