@@ -347,13 +347,17 @@ jobs:
         run: |
           mkdir -p evidence-site/mutation
           printf '%s\n' '<!doctype html><meta charset="utf-8"><title>Mutation testing</title><p><a href="../">&larr; Evidence page</a></p><h1>Mutation testing</h1><p>No mutation report for this commit: the mutation job did not produce one, or its report did not pass the publishing gate. See the CI run.</p>' > evidence-site/mutation/index.html
+      # Skips the page if the PR has closed since this run started (a late run
+      # must not bring back a page evidence-cleanup removed), and removes any
+      # other closed PR's page that is still there.
       - name: Push to gh-pages
+        id: push
         env:
           GH_TOKEN: ${{ github.token }}
           TARGET: ${{ github.event_name == 'push' && 'master' || github.event.pull_request.number }}
         run: tools/evidence/publish.sh add "$TARGET" evidence-site
       - name: Link the evidence page on the PR
-        if: ${{ github.event_name == 'pull_request' }}
+        if: ${{ github.event_name == 'pull_request' && steps.push.outputs.published == 'yes' }}
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
