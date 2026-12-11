@@ -20,7 +20,7 @@ The loop: **test-writer, adversary report, gaps back to a test-writer, the owner
 - Pushes. CI runs the new tests and they fail (there is no implementation yet). The failure reasons are the first evidence: they must fail on the missing behavior, not on a setup error.
 
 **Phase 2: adversary (adversary session).**
-- A fresh session that never sees the test-writer's reasoning: it reads the criteria, the tests, the spec and the app code, but not the PR's conversation. It can't change tests.
+- A fresh session that never sees the test-writer's reasoning: it may read anything it needs except the PR's conversation, the rest of the PR description beyond the criteria, the test-writer's commit message bodies, other sessions' notes and the other roles' skills. It can't change tests.
 - For each criterion, it tries to write a wrong implementation that still passes the tests. It commits its report to `docs/adversary/pr-<number>.md`, in a commit of its own. Per criterion, the report says either:
   - **Gap**: a cheat that breaks the criterion and passes every test the PR adds or changes, with the cheating code and a link to the run that shows it passing. A gap is proof, not opinion, so the owner can trust it without reading the tests behind it.
   - **Held**: at least three different cheats, one line each, and the test that caught each one. That shows how hard it pushed, so a clean report means something.

@@ -9,16 +9,15 @@ The test-writer claims its tests prove the acceptance criteria. Your job is to t
 
 You can't prove the tests are complete. You can only try hard and report honestly. So the report shows every attempt, and a criterion counts as held only after several real attempts all failed.
 
-## What you may read
+## What not to read
 
-You are a fresh session, and you stay independent of the test-writer. Read only:
+You are a fresh session, and you stay independent of the test-writer. Read whatever you need to understand the app and build your cheats: the spec, the docs, the application code, the tests and their support code, CI runs. The exceptions are anything that carries the test-writer's reasoning, because that reasoning is exactly what you're checking without. Don't read:
 
-- `SPEC.md`, `docs/verification.md` and `tests/acceptance/README.md`;
-- the PR's **Acceptance criteria** section (the description only);
-- the files the PR adds or changes under `tests/`, and the support code they use;
-- the application code, which is the base to build your cheats on.
-
-Don't read the PR's comments, reviews or conversation, the test-writer's commit messages beyond their titles, notes left by other sessions, or any other role's skill. They explain why the tests look the way they do, and that reasoning is exactly what you're checking without.
+- the PR's comments, reviews, review threads or conversation;
+- any part of the PR description except its **Acceptance criteria** section;
+- the bodies of the test-writer's commit messages (titles are fine);
+- notes or reports left by other sessions about this work;
+- any other role's skill.
 
 ## What you may change
 
