@@ -41,30 +41,40 @@ const size = ref<RegenerationSize | null>(null)
 const form = ref({ title: '', summary: '', timeLabel: '', divergence: '' })
 
 // Changes that arrive while the tree is loading are applied again on top of what loaded,
-// so a slower load never undoes a newer change.
+// so a slower load never undoes a newer change. Loads can overlap; a load that returns after a
+// newer one has been shown is dropped.
 let loading = 0
 let arrivedWhileLoading: TreeNode[] = []
+let started = 0
+let shown = 0
 let events: EventSource | null = null
 
 async function load() {
   loading++
+  const seq = ++started
   const result = await getTree(props.treeId)
   loading--
+  const replay = arrivedWhileLoading
+  if (loading === 0) arrivedWhileLoading = []
+  if (seq < shown) return
   if (result.ok) {
+    shown = seq
     // Keep a title the user is typing: only follow the tree's title while the field still shows it.
     if (!tree.value || newTitle.value === tree.value.title) newTitle.value = result.value.title
     tree.value = result.value
-    const replay = arrivedWhileLoading
-    if (loading === 0) arrivedWhileLoading = []
-    for (const node of replay) apply(node)
+    for (const node of replay) put(node)
   } else {
     loadError.value = result.message
   }
 }
 
-/** Adds a node, or replaces it with its newer state. */
+/** Adds a node, or replaces it with its newer state, and remembers it if a load is under way. */
 function apply(node: TreeNode) {
   if (loading > 0) arrivedWhileLoading.push(node)
+  put(node)
+}
+
+function put(node: TreeNode) {
   const current = tree.value
   if (!current) return
   const at = current.nodes.findIndex((n) => n.id === node.id)
