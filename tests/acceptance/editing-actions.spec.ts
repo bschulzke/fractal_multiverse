@@ -7,6 +7,7 @@ import { describe, type ApiResult } from './support/api.ts';
 import { accountSnapshot } from './support/db.ts';
 import { scriptMessages } from './support/fake-anthropic.ts';
 import {
+  apiShowsOldTreeProblems,
   beforeRegeneration,
   childrenOf,
   editAcceptedProblems,
@@ -167,6 +168,8 @@ test('a reroll regenerates below a node like an edit, but leaves the node itself
   const calls = (await claudeCalls(key)).length;
   const res = await rerollNode(s.api, tree.id, a.Id);
   expect(sizeProblems(res, 202, size, 'rerolling A'), 'POST …/reroll answers 202 with the size').toEqual([]);
+  await waitFor(() => claudeCalls(key), (c) => c.length >= calls + 2, 'the first wave of calls');
+  expect(await apiShowsOldTreeProblems(s.api, tree.id, a.Id, before), 'nothing below A changes while the reroll is under way').toEqual([]);
   await settle([tree.id]);
 
   expect(await regenerationProblems(tree.id, a.Id, before, 'reroll')).toEqual([]);

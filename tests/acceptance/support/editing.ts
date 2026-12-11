@@ -260,6 +260,8 @@ export interface Before {
   outside: string;
   outsideStale: Map<string, boolean>;
   keptContent: Map<string, string>;
+  /** Every node but the root, as stored (stale flag included): what a failed regeneration must leave exactly as it was. */
+  others: string;
 }
 
 /** Reads the tree and plans the regeneration from `rootId`, before the edit or reroll is sent. */
@@ -275,7 +277,62 @@ export async function beforeRegeneration(treeId: string, rootId: string): Promis
     outside: await outsideSnapshot(treeId, rootId),
     outsideStale: new Map(rows.filter((n) => !inside.has(n.Id)).map((n) => [n.Id, n.Stale])),
     keptContent: await contentOf([...plan.kept]),
+    others: await othersSnapshot(treeId, rootId),
   };
+}
+
+/** Every node of the tree except `rootId`, as stored, stale flag included. */
+export async function othersSnapshot(treeId: string, rootId: string): Promise<string> {
+  await editNodesWithDepth(treeId); // reports a missing Stale column plainly
+  const rows = await query<{ r: string }>(
+    `SELECT json_build_array("Id","ParentId","Title","Summary","TimeLabel","TimeOffset","Divergence","Origin","Status","Pinned","Stale","Version","SortOrder")::text AS r
+     FROM nodes WHERE "TreeId" = $1 AND "Id" <> $2 ORDER BY "Id"`,
+    [treeId, rootId],
+  );
+  return rows.map((x) => x.r).join('\n');
+}
+
+/**
+ * Problems with a tree whose regeneration from `rootId` failed: every node
+ * other than the root is exactly as it was before the edit or reroll (no node
+ * removed, none added, none changed, stale flags included), as stored. The
+ * root is checked by the test.
+ */
+export async function unchangedBelowProblems(treeId: string, rootId: string, before: Before): Promise<string[]> {
+  const now = await othersSnapshot(treeId, rootId);
+  if (now === before.others) return [];
+  const was = new Set(before.others.split('\n'));
+  const is = new Set(now.split('\n'));
+  return [
+    'the tree outside the regenerated node changed, though its regeneration failed',
+    ...[...was].filter((r) => !is.has(r)).map((r) => `  was: ${r}`),
+    ...[...is].filter((r) => !was.has(r)).map((r) => `  now: ${r}`),
+  ];
+}
+
+/**
+ * Problems with what GET /api/trees/{id} shows while a regeneration from
+ * `rootId` is under way: exactly the nodes that were there before (nothing
+ * removed, nothing new), each below or beside the root with its title,
+ * summary, parent, status, pin and stale flag as they were.
+ */
+export async function apiShowsOldTreeProblems(api: ApiClient, treeId: string, rootId: string, before: Before): Promise<string[]> {
+  const nodes = await nodesFromApi(api, treeId);
+  const problems: string[] = [];
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  for (const n of nodes) if (!before.rows.some((r) => r.Id === n.id)) problems.push(`node ${n.id} ("${n.title}") is shown before the regeneration finished`);
+  for (const r of before.rows) {
+    const n = byId.get(r.Id);
+    if (!n) {
+      problems.push(`node ${r.Id} ("${r.Title}") is no longer shown, though the regeneration hasn't finished`);
+      continue;
+    }
+    if (r.Id === rootId) continue;
+    const was = { parentId: r.ParentId, title: r.Title, summary: r.Summary, status: r.Status.toLowerCase(), pinned: r.Pinned, stale: r.Stale };
+    const is = { parentId: n.parentId, title: n.title, summary: n.summary, status: n.status, pinned: n.pinned, stale: n.stale };
+    if (JSON.stringify(was) !== JSON.stringify(is)) problems.push(`node ${r.Id} changed before the regeneration finished: ${JSON.stringify(was)} became ${JSON.stringify(is)}`);
+  }
+  return problems;
 }
 
 /**
