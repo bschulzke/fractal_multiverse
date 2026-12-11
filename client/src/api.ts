@@ -93,6 +93,8 @@ export interface TreeNode {
   pinned: boolean
   version: number
   sortOrder: number
+  /** For status "error": a short message for the user. Otherwise null. */
+  error: string | null
 }
 
 export interface Tree {
@@ -165,3 +167,22 @@ export const addCustomChild = (treeId: string, parentId: string, node: { title: 
   )
 export const deleteNode = (treeId: string, nodeId: string) =>
   send<void>('DELETE', `/api/trees/${encodeURIComponent(treeId)}/nodes/${encodeURIComponent(nodeId)}`, undefined, 'The node could not be deleted.')
+
+// ---------------------------------------------------------------- generation
+
+/** What an accepted start, expand or retry will add. */
+export interface Projection {
+  projectedNodes: number
+  projectedCalls: number
+}
+
+const nodePath = (treeId: string, nodeId: string) => `/api/trees/${encodeURIComponent(treeId)}/nodes/${encodeURIComponent(nodeId)}`
+
+export const startGeneration = (treeId: string, idempotencyKey: string) =>
+  send<Projection>('POST', `/api/trees/${encodeURIComponent(treeId)}/generate`, { idempotencyKey }, 'Generation could not be started.')
+export const expandNode = (treeId: string, nodeId: string) =>
+  send<Projection>('POST', `${nodePath(treeId, nodeId)}/expand`, {}, 'The node could not be expanded.')
+export const retryNode = (treeId: string, nodeId: string) =>
+  send<Projection>('POST', `${nodePath(treeId, nodeId)}/retry`, {}, 'The node could not be retried.')
+/** Server-sent events: `node`, with the node, each time one of the tree's nodes is added or changes. */
+export const treeEventsUrl = (treeId: string) => `/api/trees/${encodeURIComponent(treeId)}/events`

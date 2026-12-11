@@ -302,4 +302,34 @@ public class TreeServiceTests
             ctx.Users.Where(u => u.Id == user).ExecuteUpdateAsync(s => s.SetProperty(u => u.NodeCount, Limits.NodesPerUser + 1), Ct));
         Assert.Equal(Npgsql.PostgresErrorCodes.CheckViolation, PostgresErrors.Find(ex)?.SqlState);
     }
+
+    [Fact]
+    public async Task NodesReservedByGenerationUnderWayCountAgainstTheCapForTreesAndCustomNodes()
+    {
+        await using var db = await SchemaDatabase.CreateAsync();
+        var user = (await ActivatedUsersAsync(db, 1))[0];
+        var tree = await CreateAsync(db, user);
+        var seed = tree.Nodes[0].Id;
+        await SeedFillerAsync(db, user, Limits.NodesPerUser - 1 - 3);
+        await using (var ctx = db.NewContext())
+        {
+            // A queued job that will add 3 nodes (breadth 3, one level).
+            ctx.GenerationJobs.Add(new GenerationJob { Id = Guid.NewGuid(), TreeId = tree.Id, ParentNodeId = seed, ParentVersion = 1, Status = JobStatus.Queued, Levels = 1, CreatedAt = DateTimeOffset.UtcNow });
+            await ctx.SaveChangesAsync(Ct);
+        }
+
+        var create = await WithServiceAsync(db, s => s.CreateAsync(user, Settings(), Ct));
+        Assert.Equal((TreeOutcome.OverCap, 1, 0), (create.Outcome, create.Requested, create.Remaining));
+        var child = await WithServiceAsync(db, s => s.AddCustomChildAsync(user, tree.Id, seed, Child(), Ct));
+        Assert.Equal((TreeOutcome.OverCap, 1, 0), (child.Outcome, child.Requested, child.Remaining));
+        Assert.Equal((Limits.NodesPerUser - 3, Limits.NodesPerUser - 3), await CountsAsync(db, user));
+
+        // Once the job ends, the room is back.
+        await using (var ctx = db.NewContext())
+        {
+            await ctx.GenerationJobs.ExecuteUpdateAsync(s => s.SetProperty(j => j.Status, JobStatus.Failed), Ct);
+        }
+        Assert.Equal(TreeOutcome.Ok, (await WithServiceAsync(db, s => s.AddCustomChildAsync(user, tree.Id, seed, Child(), Ct))).Outcome);
+        Assert.Equal(TreeOutcome.Ok, (await WithServiceAsync(db, s => s.CreateAsync(user, Settings(), Ct))).Outcome);
+    }
 }

@@ -46,6 +46,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(x => x.TimeMode).HasConversion<string>().HasMaxLength(16);
             e.Property(x => x.GenerationMode).HasConversion<string>().HasMaxLength(16);
             e.Property(x => x.Model).HasConversion<string>().HasMaxLength(16);
+            e.Property(x => x.GenerationKey).HasMaxLength(100);
             e.HasMany(x => x.Nodes).WithOne()
                 .HasForeignKey(n => n.TreeId).OnDelete(DeleteBehavior.Cascade);
         });
@@ -59,6 +60,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(x => x.TimeLabel).HasMaxLength(Limits.TimeLabel);
             e.Property(x => x.Origin).HasConversion<string>().HasMaxLength(16);
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
+            e.Property(x => x.Error).HasMaxLength(300);
             // Adjacency list: each node points to its parent; deleting a node removes its subtree.
             e.HasOne<Node>().WithMany()
                 .HasForeignKey(x => x.ParentId).OnDelete(DeleteBehavior.Cascade);
@@ -70,6 +72,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.ToTable("generation_jobs");
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
             e.Property(x => x.Error).HasMaxLength(1000);
+            // Rows inserted without it (older rows, test seeds) generate one level.
+            e.Property(x => x.Levels).HasDefaultValue(1);
             e.HasIndex(x => new { x.Status, x.CreatedAt });
             e.HasOne<Tree>().WithMany()
                 .HasForeignKey(x => x.TreeId).OnDelete(DeleteBehavior.Cascade);
@@ -91,4 +95,17 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.HasIndex(x => new { x.IpHash, x.CreatedAt });
         });
     }
+
+    /// <summary>
+    /// Columns added after the first release. EnsureCreated makes a new database whole but never changes
+    /// an existing one, so these are added where missing. Each is nullable or has a default, so rows written
+    /// before (or by tests that list their columns) stay valid.
+    /// </summary>
+    public const string AddedColumnsSql = """
+        ALTER TABLE trees ADD COLUMN IF NOT EXISTS "GenerationKey" character varying(100) NULL;
+        ALTER TABLE nodes ADD COLUMN IF NOT EXISTS "Error" character varying(300) NULL;
+        ALTER TABLE generation_jobs ADD COLUMN IF NOT EXISTS "Levels" integer NOT NULL DEFAULT 1;
+        ALTER TABLE generation_jobs ADD COLUMN IF NOT EXISTS "LeaseExpiresAt" timestamp with time zone NULL;
+        ALTER TABLE generation_jobs ADD COLUMN IF NOT EXISTS "ClaimToken" uuid NULL;
+        """;
 }

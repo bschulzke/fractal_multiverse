@@ -1,5 +1,6 @@
 using FractalMultiverse.Api.Data;
 using FractalMultiverse.Api.Domain;
+using FractalMultiverse.Api.Generation;
 using Microsoft.EntityFrameworkCore;
 
 namespace FractalMultiverse.Api.Trees;
@@ -18,7 +19,8 @@ public sealed record NodeDto(
     bool Pinned,
     int Version,
     int SortOrder,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    string? Error);
 
 public sealed record TreeDto(
     Guid Id,
@@ -97,9 +99,11 @@ public sealed class TreeService(AppDbContext db, TimeProvider clock)
         {
             return new TreeResult<TreeDto>(TreeOutcome.NotFound);
         }
-        if (!await TryReserveAsync(userId, 1, ct))
+        // Nodes that accepted generation will still add count against the cap too.
+        var reserved = await GenerationQuota.ReservedAsync(db, userId, ct);
+        if (!await TryReserveAsync(userId, 1, reserved, ct))
         {
-            return new(TreeOutcome.OverCap, Requested: 1, Remaining: NodeQuota.Remaining(count));
+            return new(TreeOutcome.OverCap, Requested: 1, Remaining: NodeQuota.Remaining(count + reserved));
         }
 
         var now = clock.GetUtcNow();
@@ -201,9 +205,11 @@ public sealed class TreeService(AppDbContext db, TimeProvider clock)
         {
             return new(TreeOutcome.TooDeep, Depth: tree.Depth);
         }
-        if (!await TryReserveAsync(userId, 1, ct))
+        // Nodes that accepted generation will still add count against the cap too.
+        var reserved = await GenerationQuota.ReservedAsync(db, userId, ct);
+        if (!await TryReserveAsync(userId, 1, reserved, ct))
         {
-            return new(TreeOutcome.OverCap, Requested: 1, Remaining: NodeQuota.Remaining(count));
+            return new(TreeOutcome.OverCap, Requested: 1, Remaining: NodeQuota.Remaining(count + reserved));
         }
 
         var now = clock.GetUtcNow();
@@ -265,6 +271,13 @@ public sealed class TreeService(AppDbContext db, TimeProvider clock)
         return new(TreeOutcome.Ok, removed);
     }
 
+    /// <summary>One node of the tree as GET /api/trees/{treeId} shows it, or null if it isn't there.</summary>
+    public async Task<NodeDto?> GetNodeAsync(Guid treeId, Guid nodeId, CancellationToken ct)
+    {
+        var node = await db.Nodes.AsNoTracking().SingleOrDefaultAsync(n => n.Id == nodeId && n.TreeId == treeId, ct);
+        return node is null ? null : ToDto(node, await DepthOfAsync(nodeId, ct));
+    }
+
     private Task<bool> HasKeyAsync(Guid userId, CancellationToken ct) => db.ApiKeys.AnyAsync(k => k.UserId == userId, ct);
 
     private Task<bool> OwnsTreeAsync(Guid userId, Guid treeId, CancellationToken ct) =>
@@ -279,10 +292,13 @@ public sealed class TreeService(AppDbContext db, TimeProvider clock)
         return rows.Count == 1 ? rows[0] : null;
     }
 
-    /// <summary>Raises NodeCount by n only if that stays within the cap. False, and nothing changed, if it wouldn't.</summary>
-    private async Task<bool> TryReserveAsync(Guid userId, int n, CancellationToken ct) =>
+    /// <summary>
+    /// Raises NodeCount by n only if that, with the nodes <paramref name="reserved"/> by generation under way,
+    /// stays within the cap. False, and nothing changed, if it wouldn't.
+    /// </summary>
+    private async Task<bool> TryReserveAsync(Guid userId, int n, int reserved, CancellationToken ct) =>
         await db.Database.ExecuteSqlInterpolatedAsync(
-            $"""UPDATE users SET "NodeCount" = "NodeCount" + {n} WHERE "Id" = {userId} AND "NodeCount" + {n} <= {Limits.NodesPerUser}""", ct) == 1;
+            $"""UPDATE users SET "NodeCount" = "NodeCount" + {n} WHERE "Id" = {userId} AND "NodeCount" + {n} + {reserved} <= {Limits.NodesPerUser}""", ct) == 1;
 
     private Task<int> AdjustCountAsync(Guid userId, int delta, CancellationToken ct) =>
         db.Database.ExecuteSqlInterpolatedAsync($"""UPDATE users SET "NodeCount" = "NodeCount" + {delta} WHERE "Id" = {userId}""", ct);
@@ -353,7 +369,8 @@ public sealed class TreeService(AppDbContext db, TimeProvider clock)
 
     private static NodeDto ToDto(Node n, int depth) => new(
         n.Id, n.ParentId, depth, n.Title, n.Summary, n.TimeLabel, n.TimeOffset, n.Divergence,
-        Name(n.Origin), Name(n.Status), n.Pinned, n.Version, n.SortOrder, n.CreatedAt);
+        Name(n.Origin), Name(n.Status), n.Pinned, n.Version, n.SortOrder, n.CreatedAt,
+        n.Status == NodeStatus.Error ? n.Error : null);
 
     /// <summary>Enum values go over the API in lower case.</summary>
     private static string Name<TEnum>(TEnum value) where TEnum : struct, Enum => value.ToString().ToLowerInvariant();

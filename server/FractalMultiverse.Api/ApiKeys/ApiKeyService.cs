@@ -1,5 +1,6 @@
 using FractalMultiverse.Api.Data;
 using FractalMultiverse.Api.Domain;
+using FractalMultiverse.Api.Generation;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 
@@ -124,14 +125,17 @@ public sealed class ApiKeyService(
         return new(KeyRegistrationOutcome.Registered, hint, now);
     }
 
-    /// <summary>Deletes the key, if any, and cancels the user's queued generation jobs, in one transaction.</summary>
+    /// <summary>
+    /// Deletes the key, if any, and cancels the user's queued and running generation jobs, in one transaction.
+    /// A worker still running one of them can't save its result or make another call afterwards.
+    /// </summary>
     public async Task DeleteAsync(Guid userId, CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
+        // The user's row first, as every node write does: a save in progress finishes before or not at all.
+        await db.Database.ExecuteSqlInterpolatedAsync($"""SELECT 1 FROM users WHERE "Id" = {userId} FOR UPDATE""", ct);
         await db.ApiKeys.Where(k => k.UserId == userId).ExecuteDeleteAsync(ct);
-        await db.GenerationJobs
-            .Where(j => j.Status == JobStatus.Queued && db.Trees.Any(t => t.Id == j.TreeId && t.UserId == userId))
-            .ExecuteUpdateAsync(s => s.SetProperty(j => j.Status, JobStatus.Cancelled), ct);
+        await JobStore.CancelUserJobsAsync(db, userId, ct);
         await tx.CommitAsync(ct);
     }
 }

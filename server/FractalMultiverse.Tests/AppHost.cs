@@ -67,6 +67,8 @@ public sealed class AppHost : IAsyncLifetime
             ["Auth:TestProvider:PublicUrl"] = "http://provider.invalid",
             ["Auth:TestProvider:InternalUrl"] = "http://provider-internal.invalid",
             ["Anthropic:BaseUrl"] = "http://anthropic.invalid",
+            // Generation tests run the worker themselves, with a scripted Claude.
+            ["Generation:RunWorker"] = "false",
             // Keep test output readable: no SQL or lifetime lines.
             ["Logging:LogLevel:Microsoft.EntityFrameworkCore"] = "Warning",
             ["Logging:LogLevel:Microsoft.Hosting.Lifetime"] = "Warning",
