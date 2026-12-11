@@ -72,7 +72,8 @@ public sealed class GenerationService(AppDbContext db, TimeProvider clock, Gener
         {
             return new(GenerationOutcome.Conflict, Message: AlreadyGenerating);
         }
-        if (await db.Nodes.AnyAsync(n => n.TreeId == treeId && n.Origin == NodeOrigin.Generated, ct))
+        // Edited nodes were generated too (RegenerationPlan.CountsTowardBreadth); only custom nodes don't count.
+        if (await db.Nodes.AnyAsync(n => n.TreeId == treeId && n.Origin != NodeOrigin.Custom, ct))
         {
             return new(GenerationOutcome.Conflict, Message: AlreadyGenerated);
         }
@@ -107,7 +108,8 @@ public sealed class GenerationService(AppDbContext db, TimeProvider clock, Gener
         {
             return new(GenerationOutcome.TooDeep, Depth: tree.Depth);
         }
-        if (await db.Nodes.AnyAsync(n => n.ParentId == node.Id && n.Origin == NodeOrigin.Generated, ct))
+        // A generated child that was later edited still fills the breadth, so it counts here too.
+        if (await db.Nodes.AnyAsync(n => n.ParentId == node.Id && n.Origin != NodeOrigin.Custom, ct))
         {
             return new(GenerationOutcome.Conflict, Message: HasChildren);
         }
