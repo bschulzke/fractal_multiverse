@@ -98,7 +98,7 @@ public static class TreeEndpoints
     }
 
     /// <summary>RequireAuthorization guarantees a signed-in user, whose ID is in the cookie.</summary>
-    private static Guid UserId(ClaimsPrincipal user) =>
+    internal static Guid UserId(ClaimsPrincipal user) =>
         AppClaims.UserIdOf(user) ?? throw new InvalidOperationException("A signed-in request has no user ID.");
 
     private static IResult Refusal<T>(TreeResult<T> result) => result.Outcome switch
@@ -121,10 +121,10 @@ public static class TreeEndpoints
         _ => throw new InvalidOperationException($"No response for {result.Outcome}."),
     };
 
-    private static IResult BadRequest(string message) => Results.Problem(title: message, statusCode: StatusCodes.Status400BadRequest);
+    internal static IResult BadRequest(string message) => Results.Problem(title: message, statusCode: StatusCodes.Status400BadRequest);
 
     /// <summary>The request's JSON body, or null if it isn't JSON, is malformed or is too large.</summary>
-    private static async Task<JsonElement?> ReadJsonAsync(HttpRequest request, CancellationToken ct)
+    internal static async Task<JsonElement?> ReadJsonAsync(HttpRequest request, CancellationToken ct)
     {
         if (!request.HasJsonContentType())
         {

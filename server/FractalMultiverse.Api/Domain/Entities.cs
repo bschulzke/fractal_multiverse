@@ -65,6 +65,8 @@ public class Tree
     public int Tone { get; set; }
     public GenerationMode GenerationMode { get; set; }
     public ModelFamily Model { get; set; } = ModelFamily.Sonnet;
+    /// <summary>The idempotency key of the last accepted start of generation, if it had one.</summary>
+    public string? GenerationKey { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
 
@@ -90,6 +92,8 @@ public class Node
     public int Version { get; set; } = 1;
     public int SortOrder { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
+    /// <summary>For status Error: a short, generic message for the user. Null otherwise.</summary>
+    public string? Error { get; set; }
 }
 
 public class GenerationJob
@@ -102,6 +106,15 @@ public class GenerationJob
     public int Attempts { get; set; }
     public string? Error { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
+    /// <summary>
+    /// Levels this job generates: its parent's children, and (when more than 1) the levels below them,
+    /// through child jobs it queues when it saves. Its reservation under the node cap follows from it.
+    /// </summary>
+    public int Levels { get; set; } = 1;
+    /// <summary>While Running: the worker holding the job renews this; once it passes, the job is abandoned.</summary>
+    public DateTimeOffset? LeaseExpiresAt { get; set; }
+    /// <summary>While Running: identifies the claim, so only the worker that holds it can save or fail the job.</summary>
+    public Guid? ClaimToken { get; set; }
 }
 
 /// <summary>A signed-in browser session. Signing out deletes the row, so a copied cookie stops working.</summary>
