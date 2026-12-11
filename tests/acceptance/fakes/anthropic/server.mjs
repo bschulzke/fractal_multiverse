@@ -244,6 +244,7 @@ export function createFakeAnthropic({ fixturesDir, log = console.log } = {}) {
         if (behavior === 'server-error') {
           // Echoes the key, like a careless upstream might, so a test can catch
           // an app that logs or forwards upstream error bodies.
+          entry.answer = 500;
           return apiError(res, 500, 'api_error', `Internal server error while handling key ${apiKey}`);
         }
         if (behavior !== 'valid') return apiError(res, 401, 'authentication_error', 'invalid x-api-key');
