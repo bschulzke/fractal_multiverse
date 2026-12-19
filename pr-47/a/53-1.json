@@ -1,0 +1,62 @@
+[
+  {
+    "at": "2026-12-14T03:35:42.200Z",
+    "method": "GET",
+    "url": "https://localhost/api/me",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.75.105"
+    },
+    "requestBody": "",
+    "status": 200,
+    "responseHeaders": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "responseBody": "{\"id\":\"cdb98bb3-f07c-4d95-aa46-3f9292b9dbb7\",\"email\":\"google-7ba158437c@example.test\",\"provider\":\"google\",\"activatedAt\":null}"
+  },
+  {
+    "at": "2026-12-14T03:35:42.207Z",
+    "method": "PUT",
+    "url": "https://localhost/api/accounts/cdb98bb3-f07c-4d95-aa46-3f9292b9dbb7/api-key",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.75.105",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"key\":\"sk-ant-[REDACTED]\"}",
+    "status": 200,
+    "responseHeaders": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "responseBody": "{\"hint\":\"3254\",\"validatedAt\":\"2026-12-14T03:35:42.2041757+00:00\"}"
+  },
+  {
+    "at": "2026-12-14T03:35:42.213Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.75.105",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Fixture tree 14d9f7f9\",\"seed\":\"A synthetic seed event: the fixture harbour authority votes on dredging the channel (cdb98bb3).\",\"breadth\":3,\"depth\":3,\"timeMode\":\"adaptive\",\"tone\":12,\"generationMode\":\"full\",\"model\":\"sonnet\",\"minJump\":3.25,\"maxJump\":41.5}",
+    "status": 201,
+    "responseHeaders": {
+      "content-type": "application/json; charset=utf-8",
+      "location": "/api/trees/0473144e-0980-4f9b-a2f6-21adc2b571d0"
+    },
+    "responseBody": "{\"id\":\"0473144e-0980-4f9b-a2f6-21adc2b571d0\",\"title\":\"Fixture tree 14d9f7f9\",\"breadth\":3,\"depth\":3,\"timeMode\":\"adaptive\",\"timeStep\":0,\"minJump\":3.25,\"maxJump\":41.5,\"tone\":12,\"generationMode\":\"full\",\"model\":\"sonnet\",\"createdAt\":\"2026-12-14T03:35:42.2116365+00:00\",\"updatedAt\":\"2026-12-14T03:35:42.2116365+00:00\",\"nodes\":[{\"id\":\"c19d5aa0-100c-40db-9029-ab24c3ab01dc\",\"parentId\":null,\"depth\":0,\"title\":\"Fixture tree 14d9f7f9\",\"summary\":\"A synthetic seed event: the fixture harbour authority votes on dredging the channel (cdb98bb3).\",\"timeLabel\":\"\",\"timeOffset\":0,\"divergence\":\"\",\"origin\":\"custom\",\"status\":\"ready\",\"pinned\":false,\"version\":1,\"sortOrder\":0,\"createdAt\":\"2026-12-14T03:35:42.2116365+00:00\",\"error\":null,\"stale\":false}]}"
+  },
+  {
+    "at": "2026-12-14T03:35:42.219Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees/0473144e-0980-4f9b-a2f6-21adc2b571d0/generate",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.75.105",
+      "content-type": "application/json"
+    },
+    "requestBody": "{}",
+    "status": 202,
+    "responseHeaders": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "responseBody": "{\"projectedNodes\":39,\"projectedCalls\":13}"
+  }
+]
