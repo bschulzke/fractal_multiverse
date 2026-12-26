@@ -1,0 +1,146 @@
+[
+  {
+    "at": "2026-12-24T16:19:58.563Z",
+    "method": "GET",
+    "url": "https://localhost/api/me",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.231.250"
+    },
+    "requestBody": "",
+    "status": 200,
+    "responseHeaders": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "responseBody": "{\"id\":\"25bb4d8e-eb65-42d1-be02-e625b022ba2f\",\"email\":\"google-754a655b27@example.test\",\"provider\":\"google\",\"activatedAt\":null}"
+  },
+  {
+    "at": "2026-12-24T16:19:58.985Z",
+    "method": "GET",
+    "url": "https://localhost/api/me",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.128.251"
+    },
+    "requestBody": "",
+    "status": 200,
+    "responseHeaders": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "responseBody": "{\"id\":\"bc22f977-5b55-4c9a-9486-412aa38ea397\",\"email\":\"google-9bfd901f7f@example.test\",\"provider\":\"google\",\"activatedAt\":null}"
+  },
+  {
+    "at": "2026-12-24T16:19:59.007Z",
+    "method": "PUT",
+    "url": "https://localhost/api/accounts/25bb4d8e-eb65-42d1-be02-e625b022ba2f/api-key",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.231.250",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"key\":\"sk-ant-[REDACTED]\"}",
+    "status": 200,
+    "responseHeaders": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "responseBody": "{\"hint\":\"bb48\",\"validatedAt\":\"2026-12-24T16:19:58.9977782+00:00\"}"
+  },
+  {
+    "at": "2026-12-24T16:19:59.022Z",
+    "method": "PUT",
+    "url": "https://localhost/api/accounts/bc22f977-5b55-4c9a-9486-412aa38ea397/api-key",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.128.251",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"key\":\"sk-ant-[REDACTED]\"}",
+    "status": 400,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.1\",\"title\":\"The Anthropic API didn't accept this key. Check it in the Anthropic Console and try again.\",\"status\":400,\"traceId\":\"00-d1ef1d4a07d2eabb1df5555e842c1254-ea437bf10efc8382-00\"}"
+  },
+  {
+    "at": "2026-12-24T16:19:59.030Z",
+    "method": "PUT",
+    "url": "https://localhost/api/accounts/bc22f977-5b55-4c9a-9486-412aa38ea397/api-key",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.128.251",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"key\":\"sk-ant-[REDACTED]\"}",
+    "status": 502,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.6.3\",\"title\":\"We couldn't reach the Anthropic API to check your key. Please try again in a few minutes.\",\"status\":502,\"traceId\":\"00-e93b02d88b41c26ccaac811847246aca-a48747e4fb2b1808-00\"}"
+  },
+  {
+    "at": "2026-12-24T16:19:59.037Z",
+    "method": "PUT",
+    "url": "https://localhost/api/accounts/bc22f977-5b55-4c9a-9486-412aa38ea397/api-key",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.128.251",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"key\":\"sk-ant-[REDACTED]\"}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"This key is already registered to another account. Create a separate key for this app.\",\"status\":409,\"traceId\":\"00-416b3d974387c66a914260455a337519-de1b90a9ed2dc197-00\"}"
+  },
+  {
+    "at": "2026-12-24T16:19:59.045Z",
+    "method": "PUT",
+    "url": "https://localhost/api/accounts/25bb4d8e-eb65-42d1-be02-e625b022ba2f/api-key",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.231.250",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"key\":\"sk-ant-[REDACTED]\"}",
+    "status": 200,
+    "responseHeaders": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "responseBody": "{\"hint\":\"afce\",\"validatedAt\":\"2026-12-24T16:19:59.0415565+00:00\"}"
+  },
+  {
+    "at": "2026-12-24T16:19:59.050Z",
+    "method": "GET",
+    "url": "https://localhost/api/accounts/25bb4d8e-eb65-42d1-be02-e625b022ba2f/api-key",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.231.250"
+    },
+    "requestBody": "",
+    "status": 200,
+    "responseHeaders": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "responseBody": "{\"hint\":\"afce\",\"validatedAt\":\"2026-12-24T16:19:59.041556+00:00\"}"
+  },
+  {
+    "at": "2026-12-24T16:19:59.056Z",
+    "method": "DELETE",
+    "url": "https://localhost/api/accounts/25bb4d8e-eb65-42d1-be02-e625b022ba2f/api-key",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.231.250"
+    },
+    "requestBody": "",
+    "status": 204,
+    "responseHeaders": {},
+    "responseBody": ""
+  },
+  {
+    "at": "2026-12-24T16:19:59.059Z",
+    "method": "PUT",
+    "url": "https://localhost/api/accounts/25bb4d8e-eb65-42d1-be02-e625b022ba2f/api-key",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.231.250",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"key\": \"sk-ant-[REDACTED]",
+    "status": 400,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.1\",\"title\":\"Send a JSON body with your key in a \\\"key\\\" field.\",\"status\":400,\"traceId\":\"00-d77d053e7a7f56cc4d341cdf6f2d1370-cec3581b73afa050-00\"}"
+  }
+]

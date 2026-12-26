@@ -1,0 +1,1067 @@
+[
+  {
+    "at": "2026-12-26T01:19:11.993Z",
+    "method": "GET",
+    "url": "https://localhost/api/me",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.165.69"
+    },
+    "requestBody": "",
+    "status": 200,
+    "responseHeaders": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "responseBody": "{\"id\":\"15425b49-620d-4eb4-b5fe-385bdf85d0d4\",\"email\":\"google-3b6d6a344a@example.test\",\"provider\":\"google\",\"activatedAt\":null}"
+  },
+  {
+    "at": "2026-12-26T01:19:12.011Z",
+    "method": "GET",
+    "url": "https://localhost/api/me",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.64.156"
+    },
+    "requestBody": "",
+    "status": 200,
+    "responseHeaders": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "responseBody": "{\"id\":\"57793cf1-6e28-48cc-8846-62bfa5a324db\",\"email\":\"google-5527cc73aa@example.test\",\"provider\":\"google\",\"activatedAt\":null}"
+  },
+  {
+    "at": "2026-12-26T01:19:12.015Z",
+    "method": "PUT",
+    "url": "https://localhost/api/accounts/15425b49-620d-4eb4-b5fe-385bdf85d0d4/api-key",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.165.69",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"key\":\"sk-ant-[REDACTED]\"}",
+    "status": 200,
+    "responseHeaders": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "responseBody": "{\"hint\":\"dbc4\",\"validatedAt\":\"2026-12-26T01:19:12.0075946+00:00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:12.028Z",
+    "method": "PUT",
+    "url": "https://localhost/api/accounts/57793cf1-6e28-48cc-8846-62bfa5a324db/api-key",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.64.156",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"key\":\"sk-ant-[REDACTED]\"}",
+    "status": 200,
+    "responseHeaders": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "responseBody": "{\"hint\":\"097f\",\"validatedAt\":\"2026-12-26T01:19:12.0183832+00:00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:12.043Z",
+    "method": "GET",
+    "url": "https://localhost/api/me",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.12.143"
+    },
+    "requestBody": "",
+    "status": 200,
+    "responseHeaders": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "responseBody": "{\"id\":\"4e27e7fb-ad85-448c-9445-7024c4c9839a\",\"email\":\"google-29aa18efb7@example.test\",\"provider\":\"google\",\"activatedAt\":null}"
+  },
+  {
+    "at": "2026-12-26T01:19:12.055Z",
+    "method": "PUT",
+    "url": "https://localhost/api/accounts/4e27e7fb-ad85-448c-9445-7024c4c9839a/api-key",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.12.143",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"key\":\"sk-ant-[REDACTED]\"}",
+    "status": 200,
+    "responseHeaders": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "responseBody": "{\"hint\":\"4622\",\"validatedAt\":\"2026-12-26T01:19:12.0521161+00:00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:12.178Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.64.156",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 3\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"Node limit reached\",\"status\":409,\"error\":\"This needs 1 node, but your account has 0 of its 5,000 nodes left. Delete some nodes or trees to make room.\",\"requested\":1,\"remaining\":0,\"traceId\":\"00-9d3c98dd9a5998cd5866ec65da4d6f27-5dd302766dee4e51-00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:12.179Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.64.156",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 0\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"Node limit reached\",\"status\":409,\"error\":\"This needs 1 node, but your account has 0 of its 5,000 nodes left. Delete some nodes or trees to make room.\",\"requested\":1,\"remaining\":0,\"traceId\":\"00-ef54a64903814d50f808a466a7487cea-0ccdd7194663aabb-00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:12.182Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.64.156",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 2\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"Node limit reached\",\"status\":409,\"error\":\"This needs 1 node, but your account has 0 of its 5,000 nodes left. Delete some nodes or trees to make room.\",\"requested\":1,\"remaining\":0,\"traceId\":\"00-e506baf5f13d7b89dda7264be0e42503-35a80ed4b2db2b57-00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:12.186Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.64.156",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 7\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"Node limit reached\",\"status\":409,\"error\":\"This needs 1 node, but your account has 0 of its 5,000 nodes left. Delete some nodes or trees to make room.\",\"requested\":1,\"remaining\":0,\"traceId\":\"00-e08953d21e7419c95f8f2bc5d260d255-310900694b73a359-00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:12.192Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.64.156",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 5\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"Node limit reached\",\"status\":409,\"error\":\"This needs 1 node, but your account has 0 of its 5,000 nodes left. Delete some nodes or trees to make room.\",\"requested\":1,\"remaining\":0,\"traceId\":\"00-d065759c4caa575e81ac3374488efbf9-3041d72d18fdcf1c-00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:12.192Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.64.156",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 8\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"Node limit reached\",\"status\":409,\"error\":\"This needs 1 node, but your account has 0 of its 5,000 nodes left. Delete some nodes or trees to make room.\",\"requested\":1,\"remaining\":0,\"traceId\":\"00-c07b3589e43b6b2ef84952c30020d87f-f675bfd3f81eaf2f-00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:12.192Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.64.156",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 1\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 201,
+    "responseHeaders": {
+      "content-type": "application/json; charset=utf-8",
+      "location": "/api/trees/94d8e0e4-7e37-4fc1-9e40-38f6e092ed30"
+    },
+    "responseBody": "{\"id\":\"94d8e0e4-7e37-4fc1-9e40-38f6e092ed30\",\"title\":\"Race tree 1\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"minJump\":0,\"maxJump\":0,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\",\"createdAt\":\"2026-12-26T01:19:12.1682949+00:00\",\"updatedAt\":\"2026-12-26T01:19:12.1682949+00:00\",\"nodes\":[{\"id\":\"35020368-ad5d-4ca0-9635-0946862d8236\",\"parentId\":null,\"depth\":0,\"title\":\"Race tree 1\",\"summary\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"timeLabel\":\"\",\"timeOffset\":0,\"divergence\":\"\",\"origin\":\"custom\",\"status\":\"ready\",\"pinned\":false,\"version\":1,\"sortOrder\":0,\"createdAt\":\"2026-12-26T01:19:12.1682949+00:00\",\"error\":null,\"stale\":false}]}"
+  },
+  {
+    "at": "2026-12-26T01:19:12.192Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.64.156",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 4\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"Node limit reached\",\"status\":409,\"error\":\"This needs 1 node, but your account has 0 of its 5,000 nodes left. Delete some nodes or trees to make room.\",\"requested\":1,\"remaining\":0,\"traceId\":\"00-06cfbc8f5c5546de5e9edc9608663ff8-010801e2f8e2446e-00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:12.192Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.64.156",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 9\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"Node limit reached\",\"status\":409,\"error\":\"This needs 1 node, but your account has 0 of its 5,000 nodes left. Delete some nodes or trees to make room.\",\"requested\":1,\"remaining\":0,\"traceId\":\"00-c9ecff1f7c1484e7ef77da98c215f3eb-3811e41255ed76a7-00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:12.192Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.64.156",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 6\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"Node limit reached\",\"status\":409,\"error\":\"This needs 1 node, but your account has 0 of its 5,000 nodes left. Delete some nodes or trees to make room.\",\"requested\":1,\"remaining\":0,\"traceId\":\"00-bc9c97b54102a680b97d84602386ceba-44729fa8a4e9fd0c-00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:12.253Z",
+    "method": "DELETE",
+    "url": "https://localhost/api/trees/94d8e0e4-7e37-4fc1-9e40-38f6e092ed30",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.64.156"
+    },
+    "requestBody": "",
+    "status": 204,
+    "responseHeaders": {},
+    "responseBody": ""
+  },
+  {
+    "at": "2026-12-26T01:19:12.296Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.64.156",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 8\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"Node limit reached\",\"status\":409,\"error\":\"This needs 1 node, but your account has 0 of its 5,000 nodes left. Delete some nodes or trees to make room.\",\"requested\":1,\"remaining\":0,\"traceId\":\"00-ad6ad57c45ec42f67ba5c213a671cb90-97f1eacb5afaae78-00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:12.296Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.64.156",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 1\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"Node limit reached\",\"status\":409,\"error\":\"This needs 1 node, but your account has 0 of its 5,000 nodes left. Delete some nodes or trees to make room.\",\"requested\":1,\"remaining\":0,\"traceId\":\"00-90f223de5c5ed96e754930124c42af4a-42c8abbed9609f51-00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:12.296Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.64.156",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 5\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"Node limit reached\",\"status\":409,\"error\":\"This needs 1 node, but your account has 0 of its 5,000 nodes left. Delete some nodes or trees to make room.\",\"requested\":1,\"remaining\":0,\"traceId\":\"00-da016ef38c3fb07165db1e482a17c63c-8bc060f3dff02eb2-00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:12.303Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.64.156",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 2\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"Node limit reached\",\"status\":409,\"error\":\"This needs 1 node, but your account has 0 of its 5,000 nodes left. Delete some nodes or trees to make room.\",\"requested\":1,\"remaining\":0,\"traceId\":\"00-0d0768179b8957820d99fa6e7a8a20d7-ed36e81f3683e971-00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:12.305Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.64.156",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 3\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"Node limit reached\",\"status\":409,\"error\":\"This needs 1 node, but your account has 0 of its 5,000 nodes left. Delete some nodes or trees to make room.\",\"requested\":1,\"remaining\":0,\"traceId\":\"00-d2b0c7a5a3f05d0c7dfc65dd455cb4bd-b1919bbbb5e572b0-00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:12.308Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.64.156",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 0\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 201,
+    "responseHeaders": {
+      "content-type": "application/json; charset=utf-8",
+      "location": "/api/trees/25cbf422-ddc9-4209-b6f3-e97abcc38288"
+    },
+    "responseBody": "{\"id\":\"25cbf422-ddc9-4209-b6f3-e97abcc38288\",\"title\":\"Race tree 0\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"minJump\":0,\"maxJump\":0,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\",\"createdAt\":\"2026-12-26T01:19:12.2832658+00:00\",\"updatedAt\":\"2026-12-26T01:19:12.2832658+00:00\",\"nodes\":[{\"id\":\"09954502-4997-4018-9371-a414eacbf35d\",\"parentId\":null,\"depth\":0,\"title\":\"Race tree 0\",\"summary\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"timeLabel\":\"\",\"timeOffset\":0,\"divergence\":\"\",\"origin\":\"custom\",\"status\":\"ready\",\"pinned\":false,\"version\":1,\"sortOrder\":0,\"createdAt\":\"2026-12-26T01:19:12.2832658+00:00\",\"error\":null,\"stale\":false}]}"
+  },
+  {
+    "at": "2026-12-26T01:19:12.308Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.64.156",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 6\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"Node limit reached\",\"status\":409,\"error\":\"This needs 1 node, but your account has 0 of its 5,000 nodes left. Delete some nodes or trees to make room.\",\"requested\":1,\"remaining\":0,\"traceId\":\"00-240b08ffa3b3838ab8eb79e95bfda497-37994fc60bf2ed4c-00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:12.309Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.64.156",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 9\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"Node limit reached\",\"status\":409,\"error\":\"This needs 1 node, but your account has 0 of its 5,000 nodes left. Delete some nodes or trees to make room.\",\"requested\":1,\"remaining\":0,\"traceId\":\"00-eb1193f63a4f6bac1487e8dd2c813186-366e145b83dac711-00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:12.309Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.64.156",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 4\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"Node limit reached\",\"status\":409,\"error\":\"This needs 1 node, but your account has 0 of its 5,000 nodes left. Delete some nodes or trees to make room.\",\"requested\":1,\"remaining\":0,\"traceId\":\"00-887aab41c0cc5b93cb773b7b644a6b1d-b602a5a4e8902b73-00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:12.309Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.64.156",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 7\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"Node limit reached\",\"status\":409,\"error\":\"This needs 1 node, but your account has 0 of its 5,000 nodes left. Delete some nodes or trees to make room.\",\"requested\":1,\"remaining\":0,\"traceId\":\"00-38679c767a3a7246dd6e16b8e54aab62-2f10d6a3a3db22c7-00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:12.350Z",
+    "method": "DELETE",
+    "url": "https://localhost/api/trees/25cbf422-ddc9-4209-b6f3-e97abcc38288",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.64.156"
+    },
+    "requestBody": "",
+    "status": 204,
+    "responseHeaders": {},
+    "responseBody": ""
+  },
+  {
+    "at": "2026-12-26T01:19:12.544Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.12.143",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 2\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"Node limit reached\",\"status\":409,\"error\":\"This needs 1 node, but your account has 0 of its 5,000 nodes left. Delete some nodes or trees to make room.\",\"requested\":1,\"remaining\":0,\"traceId\":\"00-2a3033800d2cca9c1a952f49cc788c0d-0f5b2b1f12fe0abd-00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:12.546Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.12.143",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 1\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"Node limit reached\",\"status\":409,\"error\":\"This needs 1 node, but your account has 0 of its 5,000 nodes left. Delete some nodes or trees to make room.\",\"requested\":1,\"remaining\":0,\"traceId\":\"00-189ba87a234764b2bd48b02e10741f9a-3c2b1c709eaed959-00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:12.546Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.12.143",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 0\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 201,
+    "responseHeaders": {
+      "content-type": "application/json; charset=utf-8",
+      "location": "/api/trees/2fc81a88-c422-46d7-9ec7-f39a61fbac0a"
+    },
+    "responseBody": "{\"id\":\"2fc81a88-c422-46d7-9ec7-f39a61fbac0a\",\"title\":\"Race tree 0\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"minJump\":0,\"maxJump\":0,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\",\"createdAt\":\"2026-12-26T01:19:12.5262065+00:00\",\"updatedAt\":\"2026-12-26T01:19:12.5262065+00:00\",\"nodes\":[{\"id\":\"545403e0-3373-4184-8c55-003186a99859\",\"parentId\":null,\"depth\":0,\"title\":\"Race tree 0\",\"summary\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"timeLabel\":\"\",\"timeOffset\":0,\"divergence\":\"\",\"origin\":\"custom\",\"status\":\"ready\",\"pinned\":false,\"version\":1,\"sortOrder\":0,\"createdAt\":\"2026-12-26T01:19:12.5262065+00:00\",\"error\":null,\"stale\":false}]}"
+  },
+  {
+    "at": "2026-12-26T01:19:12.548Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.12.143",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 9\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"Node limit reached\",\"status\":409,\"error\":\"This needs 1 node, but your account has 0 of its 5,000 nodes left. Delete some nodes or trees to make room.\",\"requested\":1,\"remaining\":0,\"traceId\":\"00-108797d7cc17cf9afabcb32430572df5-5b8f2125372b5c20-00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:12.561Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.12.143",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 3\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"Node limit reached\",\"status\":409,\"error\":\"This needs 1 node, but your account has 0 of its 5,000 nodes left. Delete some nodes or trees to make room.\",\"requested\":1,\"remaining\":0,\"traceId\":\"00-b4cea2f695fabfcefa72bf26d842d9b9-1587c3337612bddd-00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:12.561Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.12.143",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 8\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"Node limit reached\",\"status\":409,\"error\":\"This needs 1 node, but your account has 0 of its 5,000 nodes left. Delete some nodes or trees to make room.\",\"requested\":1,\"remaining\":0,\"traceId\":\"00-96ce660d12de11f5f9c59af196eaeeba-05b8e6b7aaff1a33-00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:12.562Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.12.143",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 7\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"Node limit reached\",\"status\":409,\"error\":\"This needs 1 node, but your account has 0 of its 5,000 nodes left. Delete some nodes or trees to make room.\",\"requested\":1,\"remaining\":0,\"traceId\":\"00-2a5ff58e5ee42c5fd5ce02166babcff2-001ea82bbf963e5e-00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:12.562Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.12.143",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 4\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"Node limit reached\",\"status\":409,\"error\":\"This needs 1 node, but your account has 0 of its 5,000 nodes left. Delete some nodes or trees to make room.\",\"requested\":1,\"remaining\":0,\"traceId\":\"00-831e921393f731bc58e1d10d65da8e49-b484a3de72609148-00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:12.562Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.12.143",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 5\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"Node limit reached\",\"status\":409,\"error\":\"This needs 1 node, but your account has 0 of its 5,000 nodes left. Delete some nodes or trees to make room.\",\"requested\":1,\"remaining\":0,\"traceId\":\"00-1896ba2d811f6ca55b5aa2343ae0412c-ffcee2c9e3223b15-00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:12.562Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.12.143",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 6\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"Node limit reached\",\"status\":409,\"error\":\"This needs 1 node, but your account has 0 of its 5,000 nodes left. Delete some nodes or trees to make room.\",\"requested\":1,\"remaining\":0,\"traceId\":\"00-bba517a2af5f798a03eeec1ed457dd20-3b33417213e5efa0-00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:12.644Z",
+    "method": "DELETE",
+    "url": "https://localhost/api/trees/2fc81a88-c422-46d7-9ec7-f39a61fbac0a",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.12.143"
+    },
+    "requestBody": "",
+    "status": 204,
+    "responseHeaders": {},
+    "responseBody": ""
+  },
+  {
+    "at": "2026-12-26T01:19:12.747Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.12.143",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 1\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"Node limit reached\",\"status\":409,\"error\":\"This needs 1 node, but your account has 0 of its 5,000 nodes left. Delete some nodes or trees to make room.\",\"requested\":1,\"remaining\":0,\"traceId\":\"00-b7d84934e70c2d9361749d5696dbb69c-6268a07006c3c8d6-00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:12.748Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.12.143",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 0\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 201,
+    "responseHeaders": {
+      "content-type": "application/json; charset=utf-8",
+      "location": "/api/trees/e8534e3c-757b-4bd2-aa70-2b4a75cd094b"
+    },
+    "responseBody": "{\"id\":\"e8534e3c-757b-4bd2-aa70-2b4a75cd094b\",\"title\":\"Race tree 0\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"minJump\":0,\"maxJump\":0,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\",\"createdAt\":\"2026-12-26T01:19:12.7353162+00:00\",\"updatedAt\":\"2026-12-26T01:19:12.7353162+00:00\",\"nodes\":[{\"id\":\"f0a7f716-57f6-49ca-b8ba-8c65680b7e7c\",\"parentId\":null,\"depth\":0,\"title\":\"Race tree 0\",\"summary\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"timeLabel\":\"\",\"timeOffset\":0,\"divergence\":\"\",\"origin\":\"custom\",\"status\":\"ready\",\"pinned\":false,\"version\":1,\"sortOrder\":0,\"createdAt\":\"2026-12-26T01:19:12.7353162+00:00\",\"error\":null,\"stale\":false}]}"
+  },
+  {
+    "at": "2026-12-26T01:19:12.756Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.12.143",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 4\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"Node limit reached\",\"status\":409,\"error\":\"This needs 1 node, but your account has 0 of its 5,000 nodes left. Delete some nodes or trees to make room.\",\"requested\":1,\"remaining\":0,\"traceId\":\"00-cd79d781bf42e8b6278ac76aa95cd8cc-243e79a544df96da-00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:12.756Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.12.143",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 2\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"Node limit reached\",\"status\":409,\"error\":\"This needs 1 node, but your account has 0 of its 5,000 nodes left. Delete some nodes or trees to make room.\",\"requested\":1,\"remaining\":0,\"traceId\":\"00-6ad6036816ac03369051f384de79a746-1bf533808dcc943b-00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:12.756Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.12.143",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 6\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"Node limit reached\",\"status\":409,\"error\":\"This needs 1 node, but your account has 0 of its 5,000 nodes left. Delete some nodes or trees to make room.\",\"requested\":1,\"remaining\":0,\"traceId\":\"00-08f58d110f27e4ce1068eab7c19d1d3b-ecc9f281d3d61477-00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:12.756Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.12.143",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 3\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"Node limit reached\",\"status\":409,\"error\":\"This needs 1 node, but your account has 0 of its 5,000 nodes left. Delete some nodes or trees to make room.\",\"requested\":1,\"remaining\":0,\"traceId\":\"00-af3be907e0b75dca2e63fbed2b341805-b793beb205ab6cf9-00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:12.756Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.12.143",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 9\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"Node limit reached\",\"status\":409,\"error\":\"This needs 1 node, but your account has 0 of its 5,000 nodes left. Delete some nodes or trees to make room.\",\"requested\":1,\"remaining\":0,\"traceId\":\"00-95dd397c95e6872a3e3e558c5c60aa92-12a331abad3d7d31-00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:12.757Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.12.143",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 5\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"Node limit reached\",\"status\":409,\"error\":\"This needs 1 node, but your account has 0 of its 5,000 nodes left. Delete some nodes or trees to make room.\",\"requested\":1,\"remaining\":0,\"traceId\":\"00-36aad9efff5b9f7fdbadb4b1d1fb35e7-c1eed20a05a41c3e-00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:12.759Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.12.143",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 7\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"Node limit reached\",\"status\":409,\"error\":\"This needs 1 node, but your account has 0 of its 5,000 nodes left. Delete some nodes or trees to make room.\",\"requested\":1,\"remaining\":0,\"traceId\":\"00-ce05b725e37f03cc1774ae653679c23e-a96fe3b53840c18e-00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:12.762Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.12.143",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 8\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"Node limit reached\",\"status\":409,\"error\":\"This needs 1 node, but your account has 0 of its 5,000 nodes left. Delete some nodes or trees to make room.\",\"requested\":1,\"remaining\":0,\"traceId\":\"00-bedacb08c53c7449bf8c9638f2005f12-f4655354b407cad1-00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:12.829Z",
+    "method": "DELETE",
+    "url": "https://localhost/api/trees/e8534e3c-757b-4bd2-aa70-2b4a75cd094b",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.12.143"
+    },
+    "requestBody": "",
+    "status": 204,
+    "responseHeaders": {},
+    "responseBody": ""
+  },
+  {
+    "at": "2026-12-26T01:19:12.987Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.165.69",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 1\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 201,
+    "responseHeaders": {
+      "content-type": "application/json; charset=utf-8",
+      "location": "/api/trees/f3aa1153-d397-4b80-8f57-1f97fa4acb4b"
+    },
+    "responseBody": "{\"id\":\"f3aa1153-d397-4b80-8f57-1f97fa4acb4b\",\"title\":\"Race tree 1\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"minJump\":0,\"maxJump\":0,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\",\"createdAt\":\"2026-12-26T01:19:12.9781048+00:00\",\"updatedAt\":\"2026-12-26T01:19:12.9781048+00:00\",\"nodes\":[{\"id\":\"ca81f641-f026-4ca8-afe5-0783c8509eb8\",\"parentId\":null,\"depth\":0,\"title\":\"Race tree 1\",\"summary\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"timeLabel\":\"\",\"timeOffset\":0,\"divergence\":\"\",\"origin\":\"custom\",\"status\":\"ready\",\"pinned\":false,\"version\":1,\"sortOrder\":0,\"createdAt\":\"2026-12-26T01:19:12.9781048+00:00\",\"error\":null,\"stale\":false}]}"
+  },
+  {
+    "at": "2026-12-26T01:19:12.989Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.165.69",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 0\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"Node limit reached\",\"status\":409,\"error\":\"This needs 1 node, but your account has 0 of its 5,000 nodes left. Delete some nodes or trees to make room.\",\"requested\":1,\"remaining\":0,\"traceId\":\"00-0b2b2d50606a413f066f1fc35e617e93-8faa10dbf55229d1-00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:12.992Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.165.69",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 3\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"Node limit reached\",\"status\":409,\"error\":\"This needs 1 node, but your account has 0 of its 5,000 nodes left. Delete some nodes or trees to make room.\",\"requested\":1,\"remaining\":0,\"traceId\":\"00-f558a9c895fbf047eb915667f2d486f5-b639166f4e9c1138-00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:12.993Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.165.69",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 8\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"Node limit reached\",\"status\":409,\"error\":\"This needs 1 node, but your account has 0 of its 5,000 nodes left. Delete some nodes or trees to make room.\",\"requested\":1,\"remaining\":0,\"traceId\":\"00-780e4964efd8395679947ecd6a8e96c5-1a8a6b917829e612-00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:12.995Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.165.69",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 2\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"Node limit reached\",\"status\":409,\"error\":\"This needs 1 node, but your account has 0 of its 5,000 nodes left. Delete some nodes or trees to make room.\",\"requested\":1,\"remaining\":0,\"traceId\":\"00-bebb2a44db4a2bd87d0b22c0274e7a4d-6895c7845371bb8a-00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:12.997Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.165.69",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 4\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"Node limit reached\",\"status\":409,\"error\":\"This needs 1 node, but your account has 0 of its 5,000 nodes left. Delete some nodes or trees to make room.\",\"requested\":1,\"remaining\":0,\"traceId\":\"00-d34906ed8661f6a370267e54d735ad8e-66dfb1c5dec66b15-00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:12.998Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.165.69",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 5\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"Node limit reached\",\"status\":409,\"error\":\"This needs 1 node, but your account has 0 of its 5,000 nodes left. Delete some nodes or trees to make room.\",\"requested\":1,\"remaining\":0,\"traceId\":\"00-2108cc8a016ca4a7f30ad99d8c6c0780-33a80ea7624e0fde-00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:13.000Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.165.69",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 7\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"Node limit reached\",\"status\":409,\"error\":\"This needs 1 node, but your account has 0 of its 5,000 nodes left. Delete some nodes or trees to make room.\",\"requested\":1,\"remaining\":0,\"traceId\":\"00-147cff729a58cc6d37dd1aa91a4a9430-bf87e48f912d0457-00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:13.000Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.165.69",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 6\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"Node limit reached\",\"status\":409,\"error\":\"This needs 1 node, but your account has 0 of its 5,000 nodes left. Delete some nodes or trees to make room.\",\"requested\":1,\"remaining\":0,\"traceId\":\"00-95d9a2a1626ffd492d5968349b11193b-1984179c4ea57ffd-00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:13.001Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.165.69",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 9\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"Node limit reached\",\"status\":409,\"error\":\"This needs 1 node, but your account has 0 of its 5,000 nodes left. Delete some nodes or trees to make room.\",\"requested\":1,\"remaining\":0,\"traceId\":\"00-eea7ee3b8bd821d679f1f5bbaa16b09e-e695ff48fb9860c2-00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:13.036Z",
+    "method": "DELETE",
+    "url": "https://localhost/api/trees/f3aa1153-d397-4b80-8f57-1f97fa4acb4b",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.165.69"
+    },
+    "requestBody": "",
+    "status": 204,
+    "responseHeaders": {},
+    "responseBody": ""
+  },
+  {
+    "at": "2026-12-26T01:19:13.069Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.165.69",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 0\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 201,
+    "responseHeaders": {
+      "content-type": "application/json; charset=utf-8",
+      "location": "/api/trees/ddfdaa7a-9dd1-4467-9477-70df90396c40"
+    },
+    "responseBody": "{\"id\":\"ddfdaa7a-9dd1-4467-9477-70df90396c40\",\"title\":\"Race tree 0\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"minJump\":0,\"maxJump\":0,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\",\"createdAt\":\"2026-12-26T01:19:13.0639965+00:00\",\"updatedAt\":\"2026-12-26T01:19:13.0639965+00:00\",\"nodes\":[{\"id\":\"b181c62a-2814-4c79-9589-7e791c21de25\",\"parentId\":null,\"depth\":0,\"title\":\"Race tree 0\",\"summary\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"timeLabel\":\"\",\"timeOffset\":0,\"divergence\":\"\",\"origin\":\"custom\",\"status\":\"ready\",\"pinned\":false,\"version\":1,\"sortOrder\":0,\"createdAt\":\"2026-12-26T01:19:13.0639965+00:00\",\"error\":null,\"stale\":false}]}"
+  },
+  {
+    "at": "2026-12-26T01:19:13.073Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.165.69",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 8\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"Node limit reached\",\"status\":409,\"error\":\"This needs 1 node, but your account has 0 of its 5,000 nodes left. Delete some nodes or trees to make room.\",\"requested\":1,\"remaining\":0,\"traceId\":\"00-03b4490f2239818570a6671fe0f79ad0-be9ae739fbaa6c74-00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:13.073Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.165.69",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 3\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"Node limit reached\",\"status\":409,\"error\":\"This needs 1 node, but your account has 0 of its 5,000 nodes left. Delete some nodes or trees to make room.\",\"requested\":1,\"remaining\":0,\"traceId\":\"00-f4c384a63cdc4423a7e05e08d20d0a7e-a1e5fef6d5d76fe9-00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:13.073Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.165.69",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 7\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"Node limit reached\",\"status\":409,\"error\":\"This needs 1 node, but your account has 0 of its 5,000 nodes left. Delete some nodes or trees to make room.\",\"requested\":1,\"remaining\":0,\"traceId\":\"00-b29ecee699aa79d4f32576f3050ed71d-513a940025f23538-00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:13.074Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.165.69",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 6\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"Node limit reached\",\"status\":409,\"error\":\"This needs 1 node, but your account has 0 of its 5,000 nodes left. Delete some nodes or trees to make room.\",\"requested\":1,\"remaining\":0,\"traceId\":\"00-ad923ff2ad7ddcb883cd8090d8d5c9a4-47b0105af1b7df86-00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:13.075Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.165.69",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 9\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"Node limit reached\",\"status\":409,\"error\":\"This needs 1 node, but your account has 0 of its 5,000 nodes left. Delete some nodes or trees to make room.\",\"requested\":1,\"remaining\":0,\"traceId\":\"00-dbc37149869c96314624d777de4f2d2e-6ebf14759aaa93ab-00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:13.082Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.165.69",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 2\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"Node limit reached\",\"status\":409,\"error\":\"This needs 1 node, but your account has 0 of its 5,000 nodes left. Delete some nodes or trees to make room.\",\"requested\":1,\"remaining\":0,\"traceId\":\"00-c8e7f9ae42fb0ffa446d62c2e1e443d0-a045c2565a865423-00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:13.083Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.165.69",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 4\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"Node limit reached\",\"status\":409,\"error\":\"This needs 1 node, but your account has 0 of its 5,000 nodes left. Delete some nodes or trees to make room.\",\"requested\":1,\"remaining\":0,\"traceId\":\"00-cad6a7e5caeea6b9905f0d436635097c-f7c6ebbe3d8eaf78-00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:13.086Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.165.69",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 5\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"Node limit reached\",\"status\":409,\"error\":\"This needs 1 node, but your account has 0 of its 5,000 nodes left. Delete some nodes or trees to make room.\",\"requested\":1,\"remaining\":0,\"traceId\":\"00-42059e25ddc5882798f12d124d788f58-50dfcae357a0239c-00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:13.087Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.165.69",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Race tree 1\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"Node limit reached\",\"status\":409,\"error\":\"This needs 1 node, but your account has 0 of its 5,000 nodes left. Delete some nodes or trees to make room.\",\"requested\":1,\"remaining\":0,\"traceId\":\"00-4f34b2bd526becf3dee5f131678aa6fc-590aaee0658f51d8-00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:13.141Z",
+    "method": "DELETE",
+    "url": "https://localhost/api/trees/ddfdaa7a-9dd1-4467-9477-70df90396c40",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.165.69"
+    },
+    "requestBody": "",
+    "status": 204,
+    "responseHeaders": {},
+    "responseBody": ""
+  }
+]

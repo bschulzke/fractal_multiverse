@@ -1,0 +1,77 @@
+[
+  {
+    "at": "2026-12-17T19:19:40.788Z",
+    "method": "GET",
+    "url": "https://localhost/api/me",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.97.20"
+    },
+    "requestBody": "",
+    "status": 200,
+    "responseHeaders": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "responseBody": "{\"id\":\"46e0360f-68eb-4b1e-843b-03f91820c680\",\"email\":\"google-3ff4f87781@example.test\",\"provider\":\"google\",\"activatedAt\":null}"
+  },
+  {
+    "at": "2026-12-17T19:19:40.813Z",
+    "method": "PUT",
+    "url": "https://localhost/api/accounts/46e0360f-68eb-4b1e-843b-03f91820c680/api-key",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.97.20",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"key\":\"sk-ant-[REDACTED]\"}",
+    "status": 200,
+    "responseHeaders": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "responseBody": "{\"hint\":\"1b16\",\"validatedAt\":\"2026-12-17T19:19:40.7986191+00:00\"}"
+  },
+  {
+    "at": "2026-12-17T19:19:40.831Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.97.20",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Fixture tree 04e95fd0\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 201,
+    "responseHeaders": {
+      "content-type": "application/json; charset=utf-8",
+      "location": "/api/trees/3ea25e15-7e9a-4b45-8a4f-1a3a2250408d"
+    },
+    "responseBody": "{\"id\":\"3ea25e15-7e9a-4b45-8a4f-1a3a2250408d\",\"title\":\"Fixture tree 04e95fd0\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"minJump\":0,\"maxJump\":0,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\",\"createdAt\":\"2026-12-17T19:19:40.8234719+00:00\",\"updatedAt\":\"2026-12-17T19:19:40.8234719+00:00\",\"nodes\":[{\"id\":\"b5f17753-95e3-4b24-9e94-a52565b1209c\",\"parentId\":null,\"depth\":0,\"title\":\"Fixture tree 04e95fd0\",\"summary\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"timeLabel\":\"\",\"timeOffset\":0,\"divergence\":\"\",\"origin\":\"custom\",\"status\":\"ready\",\"pinned\":false,\"version\":1,\"sortOrder\":0,\"createdAt\":\"2026-12-17T19:19:40.8234719+00:00\",\"error\":null,\"stale\":false}]}"
+  },
+  {
+    "at": "2026-12-17T19:19:40.856Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees/3ea25e15-7e9a-4b45-8a4f-1a3a2250408d/nodes/b5f17753-95e3-4b24-9e94-a52565b1209c/children",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.97.20",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Custom 71e4bc7a\"}",
+    "status": 201,
+    "responseHeaders": {
+      "content-type": "application/json; charset=utf-8",
+      "location": "/api/trees/3ea25e15-7e9a-4b45-8a4f-1a3a2250408d"
+    },
+    "responseBody": "{\"id\":\"0b801b7b-149f-4cfb-8c3e-825b15af3715\",\"parentId\":\"b5f17753-95e3-4b24-9e94-a52565b1209c\",\"depth\":1,\"title\":\"Custom 71e4bc7a\",\"summary\":\"\",\"timeLabel\":\"\",\"timeOffset\":0,\"divergence\":\"\",\"origin\":\"custom\",\"status\":\"ready\",\"pinned\":false,\"version\":1,\"sortOrder\":0,\"createdAt\":\"2026-12-17T19:19:40.8474778+00:00\",\"error\":null,\"stale\":false}"
+  },
+  {
+    "at": "2026-12-17T19:19:40.869Z",
+    "method": "DELETE",
+    "url": "https://localhost/api/trees/3ea25e15-7e9a-4b45-8a4f-1a3a2250408d/nodes/b5f17753-95e3-4b24-9e94-a52565b1209c",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.97.20"
+    },
+    "requestBody": "",
+    "status": 400,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.1\",\"title\":\"The seed node can't be deleted on its own. Delete the tree instead.\",\"status\":400,\"traceId\":\"00-c64371ab2d59bb86f8632e29ee0c6bbb-50d815111cc84458-00\"}"
+  }
+]

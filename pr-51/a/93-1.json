@@ -1,0 +1,137 @@
+[
+  {
+    "at": "2026-12-26T01:19:01.165Z",
+    "method": "GET",
+    "url": "https://localhost/api/me",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.91.153"
+    },
+    "requestBody": "",
+    "status": 200,
+    "responseHeaders": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "responseBody": "{\"id\":\"07a4b644-a9ee-4f18-bce9-f169cd96db99\",\"email\":\"google-1d8bf69d90@example.test\",\"provider\":\"google\",\"activatedAt\":null}"
+  },
+  {
+    "at": "2026-12-26T01:19:01.174Z",
+    "method": "PUT",
+    "url": "https://localhost/api/accounts/07a4b644-a9ee-4f18-bce9-f169cd96db99/api-key",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.91.153",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"key\":\"sk-ant-[REDACTED]\"}",
+    "status": 200,
+    "responseHeaders": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "responseBody": "{\"hint\":\"c521\",\"validatedAt\":\"2026-12-26T01:19:01.1702108+00:00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:01.181Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.91.153",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Fixture tree fd253e26\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":4,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"lazy\",\"model\":\"sonnet\"}",
+    "status": 201,
+    "responseHeaders": {
+      "content-type": "application/json; charset=utf-8",
+      "location": "/api/trees/907bf391-e049-4361-a41e-c100f3a0d043"
+    },
+    "responseBody": "{\"id\":\"907bf391-e049-4361-a41e-c100f3a0d043\",\"title\":\"Fixture tree fd253e26\",\"breadth\":3,\"depth\":4,\"timeMode\":\"fixed\",\"timeStep\":1,\"minJump\":0,\"maxJump\":0,\"tone\":50,\"generationMode\":\"lazy\",\"model\":\"sonnet\",\"createdAt\":\"2026-12-26T01:19:01.1789577+00:00\",\"updatedAt\":\"2026-12-26T01:19:01.1789577+00:00\",\"nodes\":[{\"id\":\"58e208ca-09f6-401a-bf3b-571f1d3df920\",\"parentId\":null,\"depth\":0,\"title\":\"Fixture tree fd253e26\",\"summary\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"timeLabel\":\"\",\"timeOffset\":0,\"divergence\":\"\",\"origin\":\"custom\",\"status\":\"ready\",\"pinned\":false,\"version\":1,\"sortOrder\":0,\"createdAt\":\"2026-12-26T01:19:01.1789577+00:00\",\"error\":null,\"stale\":false}]}"
+  },
+  {
+    "at": "2026-12-26T01:19:01.188Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees/907bf391-e049-4361-a41e-c100f3a0d043/generate",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.91.153",
+      "content-type": "application/json"
+    },
+    "requestBody": "{}",
+    "status": 202,
+    "responseHeaders": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "responseBody": "{\"projectedNodes\":12,\"projectedCalls\":4}"
+  },
+  {
+    "at": "2026-12-26T01:19:04.213Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees/907bf391-e049-4361-a41e-c100f3a0d043/nodes/0784de63-44f2-4468-905c-04fa80123ee3/expand",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.91.153",
+      "content-type": "application/json"
+    },
+    "requestBody": "{}",
+    "status": 202,
+    "responseHeaders": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "responseBody": "{\"projectedNodes\":3,\"projectedCalls\":1}"
+  },
+  {
+    "at": "2026-12-26T01:19:05.252Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees/907bf391-e049-4361-a41e-c100f3a0d043/nodes/0784de63-44f2-4468-905c-04fa80123ee3/expand",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.91.153",
+      "content-type": "application/json"
+    },
+    "requestBody": "{}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"This node already has generated children.\",\"status\":409,\"error\":\"This node already has generated children.\",\"traceId\":\"00-96be4552649b49a65c24be757f219b1c-a8e59e43fdccfbe0-00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:05.260Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees/907bf391-e049-4361-a41e-c100f3a0d043/nodes/f7819625-f7eb-4780-9e45-2d58d5728dc5/expand",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.91.153",
+      "content-type": "application/json"
+    },
+    "requestBody": "{}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"This node already has generated children.\",\"status\":409,\"error\":\"This node already has generated children.\",\"traceId\":\"00-57785763ee5ebaaec3ab6f3430dade5a-f37b6531aa4a2ce3-00\"}"
+  },
+  {
+    "at": "2026-12-26T01:19:06.776Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees/907bf391-e049-4361-a41e-c100f3a0d043/nodes/d68f00ec-d1be-48f5-a9de-e6d25a2695d0/expand",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.91.153",
+      "content-type": "application/json"
+    },
+    "requestBody": "{}",
+    "status": 202,
+    "responseHeaders": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "responseBody": "{\"projectedNodes\":3,\"projectedCalls\":1}"
+  },
+  {
+    "at": "2026-12-26T01:19:07.810Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees/907bf391-e049-4361-a41e-c100f3a0d043/nodes/de0eab11-d7ec-4164-9e69-b64f32ed4930/expand",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.91.153",
+      "content-type": "application/json"
+    },
+    "requestBody": "{}",
+    "status": 400,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.1\",\"title\":\"This node is already at the tree's depth of 4, so it can't have children.\",\"status\":400,\"traceId\":\"00-905cf7b62ccc8edb2b1be1ea7778a443-b8706d4d8ee0034c-00\"}"
+  }
+]
