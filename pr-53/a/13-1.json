@@ -1,0 +1,60 @@
+[
+  {
+    "at": "2026-12-17T19:17:33.954Z",
+    "method": "GET",
+    "url": "https://localhost/api/me",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.54.29"
+    },
+    "requestBody": "",
+    "status": 200,
+    "responseHeaders": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "responseBody": "{\"id\":\"ecf4b4fb-7467-4b1e-bd73-fecea6cd7c4a\",\"email\":\"google-282cfaa6af@example.test\",\"provider\":\"google\",\"activatedAt\":null}"
+  },
+  {
+    "at": "2026-12-17T19:17:35.014Z",
+    "method": "GET",
+    "url": "https://localhost/api/me",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.87.85"
+    },
+    "requestBody": "",
+    "status": 200,
+    "responseHeaders": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "responseBody": "{\"id\":\"7de83e39-3c62-4774-89a8-a3e56f3433ab\",\"email\":\"google-075d6b38d0@example.test\",\"provider\":\"google\",\"activatedAt\":null}"
+  },
+  {
+    "at": "2026-12-17T19:17:35.063Z",
+    "method": "PUT",
+    "url": "https://localhost/api/accounts/ecf4b4fb-7467-4b1e-bd73-fecea6cd7c4a/api-key",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.54.29",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"key\":\"sk-ant-[REDACTED]\"}",
+    "status": 200,
+    "responseHeaders": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "responseBody": "{\"hint\":\"202b\",\"validatedAt\":\"2026-12-17T19:17:35.0384352+00:00\"}"
+  },
+  {
+    "at": "2026-12-17T19:17:35.097Z",
+    "method": "PUT",
+    "url": "https://localhost/api/accounts/7de83e39-3c62-4774-89a8-a3e56f3433ab/api-key",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.87.85",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"key\":\"sk-ant-[REDACTED]\"}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"This key is already registered to another account. Create a separate key for this app.\",\"status\":409,\"traceId\":\"00-e6417cf7c58a188b5ddf83507da8b8df-750d90d60ec2ace7-00\"}"
+  }
+]

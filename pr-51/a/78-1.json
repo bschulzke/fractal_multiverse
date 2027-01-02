@@ -1,0 +1,62 @@
+[
+  {
+    "at": "2027-01-01T02:54:23.787Z",
+    "method": "GET",
+    "url": "https://localhost/api/me",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.219.203"
+    },
+    "requestBody": "",
+    "status": 200,
+    "responseHeaders": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "responseBody": "{\"id\":\"9c2eaaa6-cbc9-47f4-918f-cb581dc725e9\",\"email\":\"google-fd4d8b476f@example.test\",\"provider\":\"google\",\"activatedAt\":null}"
+  },
+  {
+    "at": "2027-01-01T02:54:23.799Z",
+    "method": "PUT",
+    "url": "https://localhost/api/accounts/9c2eaaa6-cbc9-47f4-918f-cb581dc725e9/api-key",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.219.203",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"key\":\"sk-ant-[REDACTED]\"}",
+    "status": 200,
+    "responseHeaders": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "responseBody": "{\"hint\":\"d83a\",\"validatedAt\":\"2027-01-01T02:54:23.7965859+00:00\"}"
+  },
+  {
+    "at": "2027-01-01T02:54:23.806Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.219.203",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Fixture tree 2fee1dde\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":1,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 201,
+    "responseHeaders": {
+      "content-type": "application/json; charset=utf-8",
+      "location": "/api/trees/1205696c-c7da-49bd-8d0a-2586ae0a7008"
+    },
+    "responseBody": "{\"id\":\"1205696c-c7da-49bd-8d0a-2586ae0a7008\",\"title\":\"Fixture tree 2fee1dde\",\"breadth\":3,\"depth\":1,\"timeMode\":\"fixed\",\"timeStep\":1,\"minJump\":0,\"maxJump\":0,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\",\"createdAt\":\"2027-01-01T02:54:23.8033545+00:00\",\"updatedAt\":\"2027-01-01T02:54:23.8033545+00:00\",\"nodes\":[{\"id\":\"14e545c8-2aba-4de6-ac71-7fc48c40d4e9\",\"parentId\":null,\"depth\":0,\"title\":\"Fixture tree 2fee1dde\",\"summary\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"timeLabel\":\"\",\"timeOffset\":0,\"divergence\":\"\",\"origin\":\"custom\",\"status\":\"ready\",\"pinned\":false,\"version\":1,\"sortOrder\":0,\"createdAt\":\"2027-01-01T02:54:23.8033545+00:00\",\"error\":null,\"stale\":false}]}"
+  },
+  {
+    "at": "2027-01-01T02:54:23.812Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees/1205696c-c7da-49bd-8d0a-2586ae0a7008/generate",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.219.203",
+      "content-type": "application/json"
+    },
+    "requestBody": "{}",
+    "status": 202,
+    "responseHeaders": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "responseBody": "{\"projectedNodes\":3,\"projectedCalls\":1}"
+  }
+]

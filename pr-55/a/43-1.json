@@ -1,0 +1,89 @@
+[
+  {
+    "at": "2026-12-27T05:09:27.485Z",
+    "method": "GET",
+    "url": "https://localhost/api/me",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.180.103"
+    },
+    "requestBody": "",
+    "status": 200,
+    "responseHeaders": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "responseBody": "{\"id\":\"45841c5f-0819-447b-9fbb-4a54503b644e\",\"email\":\"google-ab52cd7181@example.test\",\"provider\":\"google\",\"activatedAt\":null}"
+  },
+  {
+    "at": "2026-12-27T05:09:27.495Z",
+    "method": "PUT",
+    "url": "https://localhost/api/accounts/45841c5f-0819-447b-9fbb-4a54503b644e/api-key",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.180.103",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"key\":\"sk-ant-[REDACTED]\"}",
+    "status": 200,
+    "responseHeaders": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "responseBody": "{\"hint\":\"5f2f\",\"validatedAt\":\"2026-12-27T05:09:27.4913004+00:00\"}"
+  },
+  {
+    "at": "2026-12-27T05:09:27.504Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.180.103",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Fixture tree 0d56b196\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":2,\"depth\":1,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 201,
+    "responseHeaders": {
+      "content-type": "application/json; charset=utf-8",
+      "location": "/api/trees/9531a983-3541-4ebd-87dc-b68062e32e64"
+    },
+    "responseBody": "{\"id\":\"9531a983-3541-4ebd-87dc-b68062e32e64\",\"title\":\"Fixture tree 0d56b196\",\"breadth\":2,\"depth\":1,\"timeMode\":\"fixed\",\"timeStep\":1,\"minJump\":0,\"maxJump\":0,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\",\"createdAt\":\"2026-12-27T05:09:27.5008197+00:00\",\"updatedAt\":\"2026-12-27T05:09:27.5008197+00:00\",\"nodes\":[{\"id\":\"33ebfb43-a306-427d-aedd-df225ca5472e\",\"parentId\":null,\"depth\":0,\"title\":\"Fixture tree 0d56b196\",\"summary\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"timeLabel\":\"\",\"timeOffset\":0,\"divergence\":\"\",\"origin\":\"custom\",\"status\":\"ready\",\"pinned\":false,\"version\":1,\"sortOrder\":0,\"createdAt\":\"2026-12-27T05:09:27.5008197+00:00\",\"error\":null,\"stale\":false}]}"
+  },
+  {
+    "at": "2026-12-27T05:09:27.514Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees/9531a983-3541-4ebd-87dc-b68062e32e64/generate",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.180.103",
+      "content-type": "application/json"
+    },
+    "requestBody": "{}",
+    "status": 202,
+    "responseHeaders": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "responseBody": "{\"projectedNodes\":2,\"projectedCalls\":1}"
+  },
+  {
+    "at": "2026-12-27T05:09:28.524Z",
+    "method": "DELETE",
+    "url": "https://localhost/api/accounts/45841c5f-0819-447b-9fbb-4a54503b644e/api-key",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.180.103"
+    },
+    "requestBody": "",
+    "status": 204,
+    "responseHeaders": {},
+    "responseBody": ""
+  },
+  {
+    "at": "2026-12-27T05:09:28.532Z",
+    "method": "PATCH",
+    "url": "https://localhost/api/trees/9531a983-3541-4ebd-87dc-b68062e32e64/nodes/17cf8256-39b0-41b6-b03a-b22d872573f1",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.180.103",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"version\":1,\"title\":\"No key\"}",
+    "status": 403,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.4\",\"title\":\"Add your Anthropic API key in settings before generating.\",\"status\":403,\"traceId\":\"00-60487b6168b0d14a93dbb6f4a63f8485-95f8e4fe161c7df7-00\"}"
+  }
+]

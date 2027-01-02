@@ -1,0 +1,31 @@
+[
+  {
+    "at": "2026-12-15T23:03:17.081Z",
+    "method": "GET",
+    "url": "https://localhost/api/me",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.92.43"
+    },
+    "requestBody": "",
+    "status": 200,
+    "responseHeaders": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "responseBody": "{\"id\":\"aa6a18da-6061-4d0a-80ea-c554ef41574b\",\"email\":\"google-52f342cccc@example.test\",\"provider\":\"google\",\"activatedAt\":null}"
+  },
+  {
+    "at": "2026-12-15T23:03:17.111Z",
+    "method": "PUT",
+    "url": "https://localhost/api/accounts/aa6a18da-6061-4d0a-80ea-c554ef41574b/api-key",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.92.43",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"key\":\"sk-ant-[REDACTED]\"}",
+    "status": 502,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.6.3\",\"title\":\"We couldn't reach the Anthropic API to check your key. Please try again in a few minutes.\",\"status\":502,\"traceId\":\"00-e35dda1821a9652ee5d76b955f46f550-9b0c9b4f9cabdb9c-00\"}"
+  }
+]

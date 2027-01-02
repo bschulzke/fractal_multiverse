@@ -1,0 +1,76 @@
+[
+  {
+    "at": "2027-01-02T06:09:14.758Z",
+    "method": "GET",
+    "url": "https://localhost/api/me",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.58.55"
+    },
+    "requestBody": "",
+    "status": 200,
+    "responseHeaders": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "responseBody": "{\"id\":\"c0607d83-91bb-4c49-9084-a6d424f32910\",\"email\":\"google-7eca044938@example.test\",\"provider\":\"google\",\"activatedAt\":null}"
+  },
+  {
+    "at": "2027-01-02T06:09:14.807Z",
+    "method": "PUT",
+    "url": "https://localhost/api/accounts/c0607d83-91bb-4c49-9084-a6d424f32910/api-key",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.58.55",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"key\":\"sk-ant-[REDACTED]\"}",
+    "status": 200,
+    "responseHeaders": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "responseBody": "{\"hint\":\"14c2\",\"validatedAt\":\"2027-01-02T06:09:14.7767333+00:00\"}"
+  },
+  {
+    "at": "2027-01-02T06:09:14.893Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.58.55",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Fixture tree 051a0ba6\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":3,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 201,
+    "responseHeaders": {
+      "content-type": "application/json; charset=utf-8",
+      "location": "/api/trees/4eb00845-9887-4b1f-a0ba-ded3a891ae14"
+    },
+    "responseBody": "{\"id\":\"4eb00845-9887-4b1f-a0ba-ded3a891ae14\",\"title\":\"Fixture tree 051a0ba6\",\"breadth\":3,\"depth\":3,\"timeMode\":\"fixed\",\"timeStep\":1,\"minJump\":0,\"maxJump\":0,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\",\"createdAt\":\"2027-01-02T06:09:14.8559954+00:00\",\"updatedAt\":\"2027-01-02T06:09:14.8559954+00:00\",\"nodes\":[{\"id\":\"431e4613-690b-49b4-a8be-d36a29db4ebe\",\"parentId\":null,\"depth\":0,\"title\":\"Fixture tree 051a0ba6\",\"summary\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"timeLabel\":\"\",\"timeOffset\":0,\"divergence\":\"\",\"origin\":\"custom\",\"status\":\"ready\",\"pinned\":false,\"version\":1,\"sortOrder\":0,\"createdAt\":\"2027-01-02T06:09:14.8559954+00:00\",\"error\":null,\"stale\":false}]}"
+  },
+  {
+    "at": "2027-01-02T06:09:14.942Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees/4eb00845-9887-4b1f-a0ba-ded3a891ae14/generate",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.58.55",
+      "content-type": "application/json"
+    },
+    "requestBody": "{}",
+    "status": 202,
+    "responseHeaders": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "responseBody": "{\"projectedNodes\":39,\"projectedCalls\":13}"
+  },
+  {
+    "at": "2027-01-02T06:09:39.856Z",
+    "method": "GET",
+    "url": "https://localhost/api/trees/4eb00845-9887-4b1f-a0ba-ded3a891ae14",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.19.58.55"
+    },
+    "requestBody": "",
+    "status": 200,
+    "responseHeaders": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "responseBody": "{\"id\":\"4eb00845-9887-4b1f-a0ba-ded3a891ae14\",\"title\":\"Fixture tree 051a0ba6\",\"breadth\":3,\"depth\":3,\"timeMode\":\"fixed\",\"timeStep\":1,\"minJump\":0,\"maxJump\":0,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\",\"createdAt\":\"2027-01-02T06:09:14.855995+00:00\",\"updatedAt\":\"2027-01-02T06:09:39.199548+00:00\",\"nodes\":[{\"id\":\"431e4613-690b-49b4-a8be-d36a29db4ebe\",\"parentId\":null,\"depth\":0,\"title\":\"Fixture tree 051a0ba6\",\"summary\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"timeLabel\":\"\",\"timeOffset\":0,\"divergence\":\"\",\"origin\":\"custom\",\"status\":\"ready\",\"pinned\":false,\"version\":1,\"sortOrder\":0,\"createdAt\":\"2027-01-02T06:09:14.855995+00:00\",\"error\":null,\"stale\":false},{\"id\":\"fb6ca1b9-1f64-4a9a-9d03-7f6259ccd4e1\",\"parentId\":\"431e4613-690b-49b4-a8be-d36a29db4ebe\",\"depth\":1,\"title\":\"Event [kill1500.k1]\",\"summary\":\"A synthetic alternate event. Summary text <kill1500.k1:summary>.\",\"timeLabel\":\"Year 1\",\"timeOffset\":1,\"divergence\":\"Divergence text <kill1500.k1:divergence>\",\"origin\":\"generated\",\"status\":\"ready\",\"pinned\":false,\"version\":1,\"sortOrder\":0,\"createdAt\":\"2027-01-02T06:09:15.197648+00:00\",\"error\":null,\"stale\":false},{\"id\":\"e3c69638-7dea-4b1f-831d-ea4a14c872b7\",\"parentId\":\"431e4613-690b-49b4-a8be-d36a29db4ebe\",\"depth\":1,\"title\":\"Event [kill1500.k2]\",\"summary\":\"A synthetic alternate event. Summary text <kill1500.k2:summary>.\",\"timeLabel\":\"Year 2\",\"timeOffset\":2,\"divergence\":\"Divergence text <kill1500.k2:divergence>\",\"origin\":\"generated\",\"status\":\"ready\",\"pinned\":false,\"version\":1,\"sortOrder\":1,\"createdAt\":\"2027-01-02T06:09:15.197648+00:00\",\"error\":null,\"stale\":false},{\"id\":\"f4bcc7b9-4afa-4cfa-b1d8-00f1a019d2d0\",\"parentId\":\"431e4613-690b-49b4-a8be-d36a29db4ebe\",\"depth\":1,\"title\":\"Event [kill1500.k3]\",\"summary\":\"A synthetic alternate event. Summary text <kill1500.k3:summary>.\",\"timeLabel\":\"Year 3\",\"timeOffset\":3,\"divergence\":\"Divergence text <kill1500.k3:divergence>\",\"origin\":\"generated\",\"status\":\"ready\",\"pinned\":false,\"version\":1,\"sortOrder\":2,\"createdAt\":\"2027-01-02T06:09:15.197648+00:00\",\"error\":null,\"stale\":false},{\"id\":\"defcc81d-e77c-4c2b-9edb-371795405801\",\"parentId\":\"e3c69638-7dea-4b1f-831d-ea4a14c872b7\",\"depth\":2,\"title\":\"Event [kill1500.k1]\",\"summary\":\"A synthetic alternate event. Summary text <kill1500.k1:summary>.\",\"timeLabel\":\"Year 1\",\"timeOffset\":1,\"divergence\":\"Divergence text <kill1500.k1:divergence>\",\"origin\":\"generated\",\"status\":\"ready\",\"pinned\":false,\"version\":1,\"sortOrder\":0,\"createdAt\":\"2027-01-02T06:09:15.717062+00:00\",\"error\":null,\"stale\":false},{\"id\":\"bb14e370-dfa0-40e0-907a-597442ae8eab\",\"parentId\":\"f4bcc7b9-4afa-4cfa-b1d8-00f1a019d2d0\",\"depth\":2,\"title\":\"Event [kill1500.k1]\",\"summary\":\"A synthetic alternate event. Summary text <kill1500.k1:summary>.\",\"timeLabel\":\"Year 1\",\"timeOffset\":1,\"divergence\":\"Divergence text <kill1500.k1:divergence>\",\"origin\":\"generated\",\"status\":\"ready\",\"pinned\":false,\"version\":1,\"sortOrder\":0,\"createdAt\":\"2027-01-02T06:09:15.707137+00:00\",\"error\":null,\"stale\":false},{\"id\":\"0322ab42-b3e6-42d7-a3f1-f60dfcbce829\",\"parentId\":\"fb6ca1b9-1f64-4a9a-9d03-7f6259ccd4e1\",\"depth\":2,\"title\":\"Event [kill1500.k1]\",\"summary\":\"A synthetic alternate event. Summary text <kill1500.k1:summary>.\",\"timeLabel\":\"Year 1\",\"timeOffset\":1,\"divergence\":\"Divergence text <kill1500.k1:divergence>\",\"origin\":\"generated\",\"status\":\"ready\",\"pinned\":false,\"version\":1,\"sortOrder\":0,\"createdAt\":\"2027-01-02T06:09:15.712341+00:00\",\"error\":null,\"stale\":false},{\"id\":\"ecaf62e4-9454-45f3-8a3d-03888e8b478e\",\"parentId\":\"e3c69638-7dea-4b1f-831d-ea4a14c872b7\",\"depth\":2,\"title\":\"Event [kill1500.k2]\",\"summary\":\"A synthetic alternate event. Summary text <kill1500.k2:summary>.\",\"timeLabel\":\"Year 2\",\"timeOffset\":2,\"divergence\":\"Divergence text <kill1500.k2:divergence>\",\"origin\":\"generated\",\"status\":\"ready\",\"pinned\":false,\"version\":1,\"sortOrder\":1,\"createdAt\":\"2027-01-02T06:09:15.717062+00:00\",\"error\":null,\"stale\":false},{\"id\":\"0a8d52e6-dd26-4a04-9193-db126e5c50f3\",\"parentId\":\"f4bcc7b9-4afa-4cfa-b1d8-00f1a019d2d0\",\"depth… (14553 more characters)"
+  }
+]

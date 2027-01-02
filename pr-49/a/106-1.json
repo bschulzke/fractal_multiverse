@@ -1,0 +1,62 @@
+[
+  {
+    "at": "2026-12-31T08:29:57.819Z",
+    "method": "GET",
+    "url": "https://localhost/api/me",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.25.145"
+    },
+    "requestBody": "",
+    "status": 200,
+    "responseHeaders": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "responseBody": "{\"id\":\"9d0c2686-d7cd-4264-89c2-fd9c5271a3fe\",\"email\":\"google-1b52901bbe@example.test\",\"provider\":\"google\",\"activatedAt\":null}"
+  },
+  {
+    "at": "2026-12-31T08:29:57.832Z",
+    "method": "PUT",
+    "url": "https://localhost/api/accounts/9d0c2686-d7cd-4264-89c2-fd9c5271a3fe/api-key",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.25.145",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"key\":\"sk-ant-[REDACTED]\"}",
+    "status": 200,
+    "responseHeaders": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "responseBody": "{\"hint\":\"a9eb\",\"validatedAt\":\"2026-12-31T08:29:57.8268858+00:00\"}"
+  },
+  {
+    "at": "2026-12-31T08:29:57.839Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.25.145",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Fixture tree a8f8c3e2\",\"seed\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\"}",
+    "status": 201,
+    "responseHeaders": {
+      "content-type": "application/json; charset=utf-8",
+      "location": "/api/trees/2b5b5393-c457-44c6-86ca-1fa476c8186a"
+    },
+    "responseBody": "{\"id\":\"2b5b5393-c457-44c6-86ca-1fa476c8186a\",\"title\":\"Fixture tree a8f8c3e2\",\"breadth\":3,\"depth\":2,\"timeMode\":\"fixed\",\"timeStep\":1,\"minJump\":0,\"maxJump\":0,\"tone\":50,\"generationMode\":\"full\",\"model\":\"sonnet\",\"createdAt\":\"2026-12-31T08:29:57.8365299+00:00\",\"updatedAt\":\"2026-12-31T08:29:57.8365299+00:00\",\"nodes\":[{\"id\":\"de716df4-26f4-4a75-b2d2-1a043428389f\",\"parentId\":null,\"depth\":0,\"title\":\"Fixture tree a8f8c3e2\",\"summary\":\"A synthetic seed event: the fixture town council votes on a new bridge.\",\"timeLabel\":\"\",\"timeOffset\":0,\"divergence\":\"\",\"origin\":\"custom\",\"status\":\"ready\",\"pinned\":false,\"version\":1,\"sortOrder\":0,\"createdAt\":\"2026-12-31T08:29:57.8365299+00:00\",\"error\":null,\"stale\":false}]}"
+  },
+  {
+    "at": "2026-12-31T08:29:57.968Z",
+    "method": "POST",
+    "url": "https://localhost/api/trees/2b5b5393-c457-44c6-86ca-1fa476c8186a/nodes/de716df4-26f4-4a75-b2d2-1a043428389f/children",
+    "requestHeaders": {
+      "X-Test-Client-Ip": "198.18.25.145",
+      "content-type": "application/json"
+    },
+    "requestBody": "{\"title\":\"Over the cap\"}",
+    "status": 409,
+    "responseHeaders": {
+      "content-type": "application/problem+json"
+    },
+    "responseBody": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\"title\":\"Node limit reached\",\"status\":409,\"error\":\"This needs 1 node, but your account has 0 of its 5,000 nodes left. Delete some nodes or trees to make room.\",\"requested\":1,\"remaining\":0,\"traceId\":\"00-fab754a07da66bdf2145343403de3c1a-7e80624eb2f82ae5-00\"}"
+  }
+]
